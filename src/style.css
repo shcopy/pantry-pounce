@@ -48,3 +48,5 @@
  .audio-controls{top:52px;right:8px;bottom:auto}.audio-controls input{width:60px}
  .hud-bottom{bottom:calc(32px + env(safe-area-inset-bottom,0px));max-width:46vw}.notice{font-size:12px;padding:5px;margin-bottom:4px}.hud-bottom span{font-size:10px}
 }
+
+.touch-actions button{padding:4px;white-space:nowrap;line-height:1;font-size:14px}
