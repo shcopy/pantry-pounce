@@ -2,6 +2,13 @@
 
 原創程序化卡通貓鼠追逐遊戲。此分支為獨立 3D 開發版，不覆蓋 main 或正式 Worker。
 
+## v0.3.0-3d 更新
+
+- 14 角色重新細化原創造型、配件、臉部與動作；加入眨眼、跑動、跳躍、衝刺尾跡與較近的角色預覽鏡頭。
+- 四張地圖增加圓角家具、各自的背景裝飾與光影；新增小地圖與行動裝置 HUD 尺寸調整。若 WebGL 無法使用，會明確顯示相容俯視模式，遊戲規則與多人功能維持一致。
+- Worker 遊戲進行時每 50 ms 更新狀態，非回合期間不持續廣播；輸入超過 850 ms 未更新則清除，必要陣營全數斷線則結束回合。
+- 新增 Miniflare 實際 Worker / Durable Object WebSocket 八人測試，含房間隔離、滿房、房主權限與移轉、跳躍、移動、過期輸入保護、回合中拒絕加入；新增模型及動畫結構測試。
+
 ## 玩法
 
 - 三個陣營：鼠鼠收集 18 塊起司、貓咪抓包 10 次、點心隊收集 12 個點心。90 秒到時比較目標完成比例。點心隊為選用陣營；線上開局至少一貓一鼠。
@@ -14,6 +21,8 @@
 ## 開發測試
 
 使用 .nvmrc 指定的 Node 版本；本機與 CI 需一致。
+
+測試涵蓋 17 個測試案例（其中包含真正的 Miniflare Worker / Durable Object 多用戶 WebSocket 整合測試）。3D 網格結構與動畫數值具自動測試；實際 WebGL 顯示與手機手感仍需在部署後人工驗收。
 
 ```sh
 npm ci
@@ -33,7 +42,7 @@ npm run build
 - Deploy command: `npx wrangler deploy`
 - 建議自訂網域：`pantry-pounce-3d.shworks.app`（需網域擁有者實際綁定）
 
-原版 `pantry-pounce.shworks.app` 與 main 保持不變。使用 Workers 靜態資源與 Durable Objects（SQLite migration），不要只部署靜態 Pages。部署完成後測試 `/api/health`、多個瀏覽器線上房間、行動裝置及音量。
+原版 `pantry-pounce.shworks.app` 與 main 保持不變。使用 Workers 靜態資源與 Durable Objects（SQLite migration），不要只部署靜態 Pages。部署完成後測試 `/api/health` 應回傳 `{"ok":true,"version":"0.3.0-3d"}`；再使用不同瀏覽器建立及加入同一房間、測試角色與手機畫面。
 
 ## 現階段限制
 

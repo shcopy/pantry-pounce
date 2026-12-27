@@ -9,13 +9,13 @@ export function addPlayer(g,id,name,role,bot=false,character){
  if(g.players.length>=LIMIT||g.players.some(p=>p.id===id))return null;
  const model=characterId(character,role),kind=characterFor(model).role;
  const [x,z]=spawns(worldFor(g.map)).find(([x,z])=>!g.players.some(p=>Math.hypot(p.x-x,p.z-z)<1.8))||spawns(worldFor(g.map))[0];
- const p={id,name:String(name||'玩家').trim().slice(0,18)||'玩家',role:kind,character:model,x,y:0,z,vy:0,grounded:true,angle:0,score:0,dash:0,dashLeft:0,stun:0,bot,input:{x:0,z:0,dash:false,jump:false},jumpHeld:false};
+ const p={id,name:(typeof name==='string'?name:'玩家').trim().slice(0,18)||'玩家',role:kind,character:model,x,y:0,z,vy:0,grounded:true,angle:0,score:0,dash:0,dashLeft:0,stun:0,bot,input:{x:0,z:0,dash:false,jump:false},jumpHeld:false};
  g.players.push(p);if(!g.host&&!bot)g.host=id;return p;
 }
 export function removePlayer(g,id){g.players=g.players.filter(p=>p.id!==id);if(g.host===id)g.host=g.players.find(p=>!p.bot)?.id||null;if(!g.players.length)Object.assign(g,createGame(g.map));}
 export function setMap(g,id,map){if(id!==g.host||g.phase==='playing'||typeof map!=='string'||worldId(map)!==map)return false;const fresh=createGame(map);Object.assign(g,{map:fresh.map,food:fresh.food});g.players.forEach((p,i)=>{[p.x,p.z]=spawns(worldFor(g.map))[i];p.y=0;p.vy=0;p.grounded=true;});return true;}
 export function startGame(g,id){if(id!==g.host||g.phase==='playing'||!g.players.some(p=>p.role==='cat')||!g.players.some(p=>p.role==='mouse'))return false;const fresh=createGame(g.map);Object.assign(g,{phase:'playing',time:ROUND_SECONDS,food:fresh.food,mouseScore:0,catScore:0,neutralScore:0,winner:null});g.players.forEach((p,i)=>{[p.x,p.z]=spawns(worldFor(g.map))[i];Object.assign(p,{y:0,vy:0,grounded:true,score:0,stun:0,dash:0,dashLeft:0,jumpHeld:false,input:{x:0,z:0,dash:false,jump:false}});});return true;}
-export function setInput(p,input){if(!p||!input)return;let x=Number(input.x),z=Number(input.z);if(!Number.isFinite(x)||!Number.isFinite(z))return;let n=Math.max(1,Math.hypot(x,z));p.input={x:x/n,z:z/n,dash:input.dash===true,jump:input.jump===true};}
+export function setInput(p,input){if(!p||!input)return;let {x,z}=input;if(!Number.isFinite(x)||!Number.isFinite(z))return;let n=Math.max(1,Math.hypot(x,z));p.input={x:x/n,z:z/n,dash:input.dash===true,jump:input.jump===true};}
 const radius=p=>p.role==='cat'?.62:p.role==='neutral'?.55:.43;
 function blocked(w,x,z,r,y){return Math.abs(x)>w.halfX-r||Math.abs(z)>w.halfZ-r||w.obstacles.some(o=>y<o.h-.04&&contains(o,x,z,r));}
 function support(w,p){return Math.max(0,...w.obstacles.filter(o=>contains(o,p.x,p.z,radius(p))&&o.h<=p.y+.06).map(o=>o.h));}

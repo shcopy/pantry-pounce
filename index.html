@@ -5,11 +5,11 @@
 <meta name="theme-color" content="#251d36"><title>Pantry Pounce | 食物櫃大作戰</title>
 </head>
 <body>
-<div id="stage" aria-label="3D 遊戲場景"></div>
+<div id="stage" aria-label="3D 遊戲場景"></div><div id="graphicsStatus" class="graphics-status" role="status" hidden>相容俯視模式 · 此裝置無法啟用 WebGL</div>
 <div id="hud" hidden>
-<header class="hud-top"><div class="brand mini"><span>PP</span> PANTRY POUNCE</div><div class="score"><b id="mouseScore">0</b> <span>🧀 / 🐱</span> <b id="catScore">0</b> <span> / 🍪 </span><b id="neutralScore">0</b></div><div id="timer" class="timer">1:30</div></header>
+<header class="hud-top"><div class="brand mini"><span>PP</span> PANTRY POUNCE</div><div class="score"><span class="team-score mouse">🧀 <b id="mouseScore">0</b></span><span class="team-score cat">🐱 <b id="catScore">0</b></span><span class="team-score neutral">🍪 <b id="neutralScore">0</b></span></div><div id="timer" class="timer">1:30</div></header>
 <div class="hud-left card"><div id="mode"></div><div id="roomInfo"></div><select id="roomMap" aria-label="房主選擇地圖" hidden></select><div class="players" id="players"></div><div class="actions"><button id="startMatch" hidden>開始回合</button><button id="invite" hidden>複製邀請</button><button id="leave" class="secondary">離開</button></div></div>
-<div class="hud-bottom"><div id="notice" class="notice" role="status"></div><span id="skill">Shift：衝刺 · 空白鍵：跳躍</span></div>
+<aside class="minimap card" aria-label="場景小地圖"><canvas id="minimap" aria-label="隊伍、食物與障礙位置"></canvas><div class="minimap-caption"><span>🟡 起司鼠</span><span>🔴 追捕貓</span><span>🟢 點心隊</span></div></aside><div class="hud-bottom"><div id="notice" class="notice" role="status"></div><span id="skill">Shift：衝刺 · 空白鍵：跳躍</span></div>
 <div class="touch" id="touch"><div class="pad"><button data-key="up" aria-label="向上">▲</button><button data-key="left" aria-label="向左">◀</button><button data-key="down" aria-label="向下">▼</button><button data-key="right" aria-label="向右">▶</button></div><div class="touch-actions"><button id="jump" class="dash" data-key="jump">跳躍</button><button id="dash" class="dash" data-key="dash">衝刺</button></div></div>
 </div>
 <main id="menu" class="menu">
