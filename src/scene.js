@@ -9,7 +9,7 @@ import {buildSpecialLayer} from './eventModels.js';
 import {pool} from './illustration.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {worldFor} from './worlds.js';
+import {worldFor,rearFaceZ} from './worlds.js';
 import {characterFor} from './characters.js';
 import {followFrame,overviewFrame,stageFrame} from './camera.js';
 import {SURFACES} from './surfaces.js';
@@ -268,6 +268,17 @@ export function makeScene(container){
     const shift=new T.Vector3(p.x*(.65+.35*pull),yLift,cz);
     dest.copy(start.add(shift));destAim.copy(focus.add(shift));
     dest.y+=pull*3.2;destAim.y=Math.max(.6,destAim.y-pull*1.3-.48);
+    // Look over the produce and oven when crossing the narrow aisle behind them.
+    const world=worldFor(state.map);
+    if(world.rearCounter){
+     const gap=p.z-rearFaceZ(world);
+     const tilt=1-T.MathUtils.smoothstep(gap,1.7,4.5);
+     const rise=dest.y-destAim.y,run=dest.z-destAim.z;
+     const distance=Math.hypot(rise,run),angle=Math.atan2(rise,run);
+     const pitch=T.MathUtils.lerp(angle,Math.max(angle,1.04),tilt);
+     dest.y=destAim.y+distance*Math.sin(pitch);
+     dest.z=destAim.z+distance*Math.cos(pitch);
+    }
    }
   }
   if(state){const snap=view!==previousView||state.map!==previousMap||id!==previousPlayer||aim.distanceTo(destAim)>16;const ease=snap?1:1-Math.exp(-Math.max(0,dt)*9);camera.position.lerp(dest,ease);aim.lerp(destAim,ease);camera.lookAt(aim);previousView=view;previousMap=state.map;previousPlayer=id;}

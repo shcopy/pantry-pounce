@@ -32,9 +32,9 @@ function leaves(g,x,y,z,len){
  }
 }
 function grimoire(p){
- const g=group(p,0,1.73,0);g.rotation.x=-.26;
+ const g=group(p,0,1.73,0);g.rotation.x=-.14;
  for(const s of [-1,1]){
-  const page=group(g);page.rotation.y=-s*.26;
+  const page=group(g);page.rotation.y=-s*.095;
   block(page,0x652231,s*.837,0,0,1.73,2.22,.12,.05);
   block(page,0xffc984,s*.815,.01,.12,1.57,2.075,.176,.053);
   for(const y of [-.95,.95])block(page,0x884127,s*.82,y,.212,1.44,.014,.011);
@@ -55,7 +55,7 @@ function grimoire(p){
  }
 }
 function laboratory(p,w){
- const x=w.halfX,z=-w.halfZ-.45,r=random(812);
+ const x=w.halfX,counter=w.rearCounter,z=-w.halfZ+counter.wallOffset,r=random(812);
  const g=group(p,0,0,z),windows=group(p,0,0,z),glow=group(p,0,0,z);
  block(g,0x1e1c3b,0,5,-.83,x*2+5,13,1);
  for(let j=0;j<12;j++)for(let k=-13;k<=13;k++){
@@ -69,21 +69,23 @@ function laboratory(p,w){
   for(const s of [-1,1])block(g,0x7c4433,dx+s*3.14,7.46,.133,.26,2.75,.48).rotation.z=-s*.82;
   for(let j=0;j<2;j++){
    const y=3.13+j*2.17;
-   block(g,0x7c422e,dx,y,.35,6.92,.194,.99,.06);
+   const bookBay=i===0&&j===0;
+   if(bookBay)for(const s of [-1,1])block(g,0x7c422e,s*2.74,y,.35,1.44,.194,.99,.06);
+   else block(g,0x7c422e,dx,y,.35,6.92,.194,.99,.06);
    for(const s of [-1,1])block(g,0xc18b5c,dx+s*2.46,y-.2,.36,.12,.403,.644);
-   for(let t=-5;t<=5;t++)if(r()<(improved?.53:.75))bottles(g,dx+t*.55,y+.108,.453,Math.floor(r()*30));
+   for(let t=-5;t<=5;t++)if(r()<(improved?.53:.75)&&(!bookBay||Math.abs(t)>=4))bottles(g,dx+t*.55,y+.108,.453,Math.floor(r()*30));
    candle(g,windows,glow,dx-3.04,y+.107,.49,.36);
   }
   for(const s of [-1,1])leaves(g,dx+s*3.24,8.39,.74,11+Math.floor(r()*14),r);
   block(g,0x542336,dx,.88,.44,7.98,1.76,1.32);
   block(g,0xcc9475,dx,1.8,.44,8,.17,1.38);
-  for(let j=0;j<4;j++)block(g,0x87374a,dx+2*j-3,.96,1.12,1.84,1.45,.095,.035);
+  for(let j=0;j<4;j++)block(g,0x87374a,dx+2*j-3,.96,counter.doorZ,1.84,1.45,counter.doorDepth,.035);
   for(let j=0;j<4;j++)bottles(g,dx+1+j*.59,1.88,.54,j+1);
   candle(g,windows,glow,dx-2.55,1.88,.69,.71);candle(g,windows,glow,dx-2.19,1.88,.73,.41);
  }
  // Cookbook on a lectern, flanked by herbs and candles.
- block(g,0x84472d,0,2.46,.91,.47,2.55,.43);
- if(!improved)grimoire(group(g,0,1.95,1.22));
+ block(g,0x84472d,0,2.46,.46,.47,2.55,.33);
+ if(!improved)grimoire(group(g,0,1.95,.47));
  for(let i=0;i<6;i++)leaves(g,-4.7+.24*i,3.03,.88,2+i%4,r);
  for(const s of [-1,1])leaves(g,2.1*s,7.89,1,9+Math.floor(r()*4),r);
  for(const o of w.obstacles){

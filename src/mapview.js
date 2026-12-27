@@ -1,5 +1,5 @@
 import {specialFor,activeSite,sugarAngle} from './specials.js';
-import {worldFor} from './worlds.js';
+import {worldFor,rearFaceZ} from './worlds.js';
 import {characterFor,ROLE_ICON} from './characters.js';
 const palette={mouse:'#ffd56d',cat:'#fa8c80',neutral:'#80e4bc'};
 const surfaces={kitchen:['#604b6e','#655079'],yard:['#7b9e61','#92ad75'],alley:['#cb5996','#c5569c'],den:['#324860','#364961']};
@@ -15,7 +15,11 @@ export function drawMap(canvas,state,id,{full=false,menu=false,wide=false}={}){
  ctx.clearRect(0,0,w,h);ctx.fillStyle='#28283a';ctx.fillRect(0,0,w,h);
  ctx.fillStyle=surfaces[world.theme][0];ctx.fillRect(px(-world.halfX),pz(-world.halfZ),world.halfX*2*scale,world.halfZ*2*scale);
  if(full){ctx.fillStyle=surfaces[world.theme][1];for(let x=-world.halfX;x<world.halfX;x+=2)for(let z=-world.halfZ;z<world.halfZ;z+=2)if((Math.round((x+world.halfX)/2)+Math.round((z+world.halfZ)/2))%2)ctx.fillRect(px(x),pz(z),2*scale,2*scale);}
- ctx.strokeStyle='#eee1bd';ctx.lineWidth=2;ctx.strokeRect(px(-world.halfX),pz(-world.halfZ),world.halfX*2*scale,world.halfZ*2*scale);
+ const back=rearFaceZ(world);
+ if(world.rearCounter){
+  ctx.fillStyle='#473c42';ctx.fillRect(px(-world.halfX),pz(-world.halfZ),world.halfX*2*scale,(back+world.halfZ)*scale);
+ }
+ ctx.strokeStyle='#eee1bd';ctx.lineWidth=2;ctx.strokeRect(px(-world.halfX),pz(back),world.halfX*2*scale,(world.halfZ-back)*scale);
  for(const o of world.obstacles){const x=px(o.x-o.w/2),y=pz(o.z-o.d/2);ctx.fillStyle=full? '#655345':'#473c42';ctx.fillRect(x,y,o.w*scale,o.d*scale);if(full){ctx.strokeStyle='#e0ba8c';ctx.lineWidth=Math.max(1,scale*.06);ctx.strokeRect(x,y,o.w*scale,o.d*scale);ctx.fillStyle='#e0ba8c';ctx.font=Math.max(10,scale*.36)+'px system-ui';ctx.textAlign='center';ctx.fillText(state.map==='alley'?({dumpster:'杯子蛋糕',bench:'杯子蛋糕',crate:'甜甜圈',barrel:'甜筒'})[o.type]:({table:'餐桌',roundtable:'圓桌',counter:'料理台',bench:'長椅',crate:'木箱',tree:'樹木',doghouse:'狗屋',barrel:'圓桶',shelf:'置物架',fridge:'冰箱',planter:'花圃',fireplace:'壁爐',dumpster:'垃圾桶'})[o.type]||'',px(o.x),pz(o.z)+3);}}
  const spec=specialFor(state);
  if(spec)spec.centers.forEach(([a,b],i)=>{

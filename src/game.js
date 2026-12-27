@@ -1,5 +1,5 @@
 import {SPECIALS,siteAt} from './specials.js';
-import {DEFAULT_WORLD,worldFor,worldId,spawns,contains,makeFood} from './worlds.js';
+import {DEFAULT_WORLD,worldFor,worldId,spawns,contains,makeFood,rearFaceZ} from './worlds.js';
 import {characterFor,playableCharacterId} from './characters.js';
 export const LIMIT=8,ROUND_SECONDS=180,HALF_X=worldFor(DEFAULT_WORLD).halfX,HALF_Z=worldFor(DEFAULT_WORLD).halfZ;
 export const OBSTACLES=worldFor(DEFAULT_WORLD).obstacles;
@@ -47,7 +47,10 @@ export function startGame(g,id){
 }
 export function setInput(p,input){if(!p||!input)return;let {x,z}=input;if(!Number.isFinite(x)||!Number.isFinite(z))return;let n=Math.max(1,Math.hypot(x,z));p.input={x:x/n,z:z/n,dash:input.dash===true,jump:input.jump===true,skill:input.skill===true,item:input.item===true};}
 const radius=p=>p.role==='cat'?.62:p.role==='neutral'?.55:.43;
-function blocked(w,x,z,r,y){return Math.abs(x)>w.halfX-r||Math.abs(z)>w.halfZ-r||w.obstacles.some(o=>y<o.h-.04&&contains(o,x,z,r));}
+// Keep animated heads, feet and tails clear when turning against the back counter.
+const counterClearance={mouse:1.16,cat:1.51,neutral:1.57};
+function backStop(w,p){return w.rearCounter?rearFaceZ(w)+counterClearance[p.role]:-Infinity;}
+function blocked(w,x,z,r,y){return Math.abs(x)>w.halfX-r||z<rearFaceZ(w)+r||z>w.halfZ-r||w.obstacles.some(o=>y<o.h-.04&&contains(o,x,z,r));}
 function support(w,p){return Math.max(0,...w.obstacles.filter(o=>contains(o,p.x,p.z,radius(p))&&o.h<=p.y+.06).map(o=>o.h));}
 function distance(a,b){return Math.hypot(a.x-b.x,a.z-b.z);}
 const roleEnemy=role=>role==='cat'?'mouse':role==='neutral'?'cat':null;
@@ -111,7 +114,7 @@ function applySkill(g,p){
  p.skillCooldown=SKILL_SECONDS[p.role];p.powerLeft=.7;
  if(p.role==='mouse'){
   if(!p.grounded)return false;
-  const w=worldFor(g.map),x=Math.max(-w.halfX+.8,Math.min(w.halfX-.8,p.x)),z=Math.max(-w.halfZ+.8,Math.min(w.halfZ-.8,p.z));
+  const w=worldFor(g.map),x=Math.max(-w.halfX+.8,Math.min(w.halfX-.8,p.x)),z=Math.max(rearFaceZ(w)+.8,Math.min(w.halfZ-.8,p.z));
   g.food.push({id:g.nextItemId++,kind:'decoy',x,z,y:p.y,active:true,life:9,temporary:true,owner:p.id});
  }else if(p.role==='cat'){p.dashLeft=Math.max(p.dashLeft,.38);}
  return true;
@@ -145,10 +148,11 @@ function botInput(g,p){
  const item=p.item==='turbo'?!!t&&distance(p,t)>4:p.item==='bubble'?!!flee:p.item==='banana'?!!threat&&distance(p,threat)<4:p.item==='spring'?!!flee&&p.grounded:false;
  if(!t&&!flee)return{x:0,z:0,skill:!!skill,item};
  const a=flee?Math.atan2(p.z-threat.z,p.x-threat.x):Math.atan2(t.z-p.z,t.x-p.x),r=radius(p),direct={x:Math.cos(a),z:Math.sin(a)};
- if(blocked(w,p.x+direct.x*.85,p.z+direct.z*.85,r,p.y)&&p.grounded)return{...direct,jump:true,dash:false,skill:!!skill,item};
+ const limit=backStop(w,p);
+ if(p.z+direct.z*.85>=limit&&blocked(w,p.x+direct.x*.85,p.z+direct.z*.85,r,p.y)&&p.grounded)return{...direct,jump:true,dash:false,skill:!!skill,item};
  for(let i of [0,.6,-.6,1.2,-1.2,1.8,-1.8,2.7,-2.7]){
   let x=Math.cos(a+i),z=Math.sin(a+i);
-  if(!blocked(w,p.x+x*.85,p.z+z*.85,r,p.y))return{x,z,dash:!!flee||(t&&distance(p,t)>5),jump:!!t&&t.y>p.y+.5&&distance(p,t)<5,skill:!!skill,item};
+  if(p.z+z*.85>=limit&&!blocked(w,p.x+x*.85,p.z+z*.85,r,p.y))return{x,z,dash:!!flee||(t&&distance(p,t)>5),jump:!!t&&t.y>p.y+.5&&distance(p,t)<5,skill:!!skill,item};
  }
  return{x:0,z:0,jump:true,skill:!!skill,item};
 }
@@ -170,6 +174,9 @@ export function stepGame(g,dt){
   p.stun=Math.max(0,p.stun-dt);p.dash=Math.max(0,p.dash-dt);p.dashLeft=Math.max(0,p.dashLeft-dt);
   p.skillCooldown=Math.max(0,p.skillCooldown-dt);p.powerLeft=Math.max(0,p.powerLeft-dt);p.boost=Math.max(0,p.boost-dt);p.shield=Math.max(0,p.shield-dt);p.slow=Math.max(0,p.slow-dt);
   p.siteCooldown=Math.max(0,p.siteCooldown-dt);p.slip=Math.max(0,p.slip-dt);
+  // A full-height boundary cannot be cleared by jumping. Also repair stale positions.
+  const minZ=backStop(w,p);
+  p.z=Math.max(p.z,minZ);
   if(p.stun>0)continue;
   const spec=characterFor(p.character,p.role),{x,z,dash,jump,skill,item}=p.input;
   if(item&&!p.itemHeld)useItem(g,p);p.itemHeld=item;
@@ -179,12 +186,17 @@ export function stepGame(g,dt){
   if(p.grounded&&p.y>support(w,p)+.06)p.grounded=false;
   if(!p.grounded){p.vy-=G*dt;p.y+=p.vy*dt;}
   let speed=spec.speed*(p.dashLeft>0?2:1)*(g.event?.kind==='rush'?1.25:1)*(p.boost>0?1.40:1)*(p.slow>0?.55:1),r=radius(p);
+  let dx=x*speed*dt,dz=z*speed*dt;
   if(p.slip>0){
    const slide=dt*11*p.slip/.55;
-   if(!blocked(w,p.x+p.slideX*slide,p.z,r,p.y))p.x+=p.slideX*slide;
-   if(!blocked(w,p.x,p.z+p.slideZ*slide,r,p.y))p.z+=p.slideZ*slide;
+   dx=p.slideX*slide;dz=p.slideZ*slide;
    p.angle+=dt*11.42;
-  }else if(Math.abs(x)+Math.abs(z)>.01){p.angle=Math.atan2(x,z);let nx=p.x+x*speed*dt,nz=p.z+z*speed*dt;if(!blocked(w,nx,p.z,r,p.y))p.x=nx;if(!blocked(w,p.x,nz,r,p.y))p.z=nz;}
+  }else if(Math.abs(x)+Math.abs(z)>.01)p.angle=Math.atan2(x,z);
+  else dx=dz=0;
+  // Resolve each axis separately so pushing diagonally still slides along the counter.
+  const nx=p.x+dx,nz=Math.max(minZ,p.z+dz);
+  if(dx&&!blocked(w,nx,p.z,r,p.y))p.x=nx;
+  if(dz&&!blocked(w,p.x,nz,r,p.y))p.z=nz;
   const beforeY=p.y-p.vy*dt;
   if(p.vy<=0){let surface=Math.max(0,...w.obstacles.filter(o=>contains(o,p.x,p.z,r)&&beforeY>=o.h-.06).map(o=>o.h));if(p.y<=surface+.025){p.y=surface;p.vy=0;p.grounded=true;}else if(p.grounded&&p.y>surface+.06)p.grounded=false;}
   affectPlayer(g,p);

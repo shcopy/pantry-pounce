@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {rearFaceZ} from './worlds.js';
 import {PI,TAU,part,group,low,oval,ring,cylinder,block,face,halo,pool,bake,lamp,path} from './illustration.js';
 import {texture,random,ground,finish} from './art.js';
 const bronze=0xb8753c,gold=0xffce73,ink=0x21172b;
@@ -30,12 +31,13 @@ function pageArt(side){
   c.restore();
  });
 }
-function tome(p,g){
- const stand=group(g,0,3.62,-18.77),book=group(p,0,3.62,-18.77);
- stand.rotation.x=book.rotation.x=-.18;
+function tome(p,g,w){
+ const z=rearFaceZ(w)-.61;
+ const stand=group(g,0,3.62,z),book=group(p,0,3.62,z);
+ stand.rotation.x=book.rotation.x=-.125;
  block(stand,bronze,0,-1.12,0,3.96,.16,.52,.05);
  for(const s of [-1,1]){
-  const a=group(stand),sheet=group(book);a.rotation.y=sheet.rotation.y=-s*.23;
+  const a=group(stand),sheet=group(book);a.rotation.y=sheet.rotation.y=-s*.086;
   block(a,0x762536,.946*s,0,0,1.92,2.29,.16,.055);
   block(a,0xeeb77e,.92*s,0,.116,1.8,2.16,.12,.04);
   for(const h of [-1,1])block(a,gold,s*1.83,h*1.085,.055,.184,.2,.155,.036);
@@ -102,8 +104,8 @@ export function apothecary(room,w){
   }
  });
  ground(p,w,slate,7.6,.45,.17);
- tome(p,g);const flicker=oven(p,g,hot);
- for(const x of [-8,-5.84,-3.83,-2.65,2.41,3.13,7.27,9.84])vine(g,x,6.624,-19.14,8+Math.floor(r()*14),r);
+ tome(p,g,w);const flicker=oven(p,g,hot);
+ for(const x of [-8,-5.84,-3.83,-2.65,2.41,3.13,7.27,9.84])vine(g,x,6.624,-19.67,8+Math.floor(r()*14),r);
  for(const x of [-3.5,-3.09,3.65])for(let j=0;j<7;j++){
   low(g,0xffdbab,x+.061*Math.cos(j*3),5.22-.169*j,-19.52,.167,.192,.14);
  }
@@ -113,7 +115,7 @@ export function apothecary(room,w){
  for(let j=0;j<3;j++)block(g,0x8b4633,-5.382,1.65+j*.18,-13.684,2.042,.149,.091,.015);
  for(const dx of [-6.3,-4.426])block(g,bronze,dx,1.85,-13.608,.161,.684,.061);
  for(let j=0;j<9;j++)low(g,0x389052,-5.43+.768*Math.cos(j*2.4),2.33,-14.408+.391*Math.sin(j*2.4),.286,.52,.098).rotation.z=Math.cos(j)*1.1;
- for(const [x,y,z] of [[-4.91,1.54,-15.23],[-2.26,1.911,-19.48],[2.89,3.23,-19.81],[-5.91,3.23,-19.84],[3.385,1.92,-19.47],[-7.66,1.54,-13.95]]){
+ for(const [x,y,z] of [[-4.91,1.54,-15.23],[-2.26,1.911,-19.66],[2.89,3.23,-19.81],[-5.91,3.23,-19.84],[3.385,1.92,-19.66],[-7.66,1.54,-13.95]]){
   const liquid=r()>.5?0x27ebb7:0x219be8;
   cylinder(glass,0x86d6fc,x,y+.86,z,.116,.612);oval(glass,0x86d6fc,x,y+.4,z,.363,.422,.363);
   cylinder(g,bronze,x,y+1.196,z,.133,.16);
