@@ -37,6 +37,8 @@ npm run build
 - Repository: `shcopy/pantry-pounce`
 - Production branch: `main`
 - Preview branch: `feature/3d-game`
+- Preview build command: `npm run build`
+- Preview deploy command: `npx wrangler preview`（預覽房間使用獨立 Durable Object namespace）
 - Worker name: `pantry-pounce`
 - Root directory: repository root
 - Build command: `npm run build`

@@ -27,5 +27,15 @@
   ],
   "build": {
     "command": "npm run build"
+  },
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "ROOMS",
+          "class_name": "PantryRoom"
+        }
+      ]
+    }
   }
 }
