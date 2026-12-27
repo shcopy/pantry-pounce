@@ -16,3 +16,11 @@ export function followFrame(world,player,aspect=1.6,wide=false){
  const y=groundY+Math.max(0,p.y||0)*.40;
  return{target:{x,y,z},position:{x,y:y+height-groundY,z:z+depth}};
 }
+
+// True orthographic overhead camera, always containing the entire arena.
+export function overviewFrame(world,aspect=1.6){
+ const a=clamp(Number.isFinite(aspect)?aspect:1.6,.42,3.4);
+ const halfW=world.halfX+5,halfH=world.halfZ+5;
+ const vertical=Math.max(halfH,halfW/a);
+ return{left:-vertical*a,right:vertical*a,top:vertical,bottom:-vertical};
+}

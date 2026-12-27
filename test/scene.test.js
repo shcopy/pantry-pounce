@@ -4,14 +4,14 @@ import * as T from 'three';
 import {buildCharacter,buildRoom,animateCharacter,disposeSceneObject} from '../src/scene.js';
 import {CHARACTERS} from '../src/characters.js';
 import {WORLDS} from '../src/worlds.js';
-import {followFrame} from '../src/camera.js';
+import {followFrame,overviewFrame} from '../src/camera.js';
 
 function finiteMeshes(root){
  let count=0;root.updateMatrixWorld(true);root.traverse(o=>{if(o.isMesh){count++;assert.ok(o.geometry.attributes.position.count>0);assert.ok(o.matrixWorld.elements.every(Number.isFinite));const pos=o.geometry.attributes.position;
   for(let i=0;i<pos.count;i++)assert.ok(Number.isFinite(pos.getX(i))&&Number.isFinite(pos.getY(i))&&Number.isFinite(pos.getZ(i)));
  }});return count;
 }
-test('all 14 original 3D character meshes renderable; idle, run, jump, dash animation transforms finite',()=>{
+test('all playable and NPC original 3D character meshes renderable; idle, run, jump, dash animation transforms finite',()=>{
  for(const [id,c] of Object.entries(CHARACTERS)){
   const model=buildCharacter(id,c.role),bounds=new T.Box3().setFromObject(model);
   assert.ok(bounds.max.y>1.1&&bounds.max.y<2.5,id);
@@ -47,5 +47,15 @@ test('fairytale scene uses original nonblack textures and durable shared surface
   const room=buildRoom(world);let textured=0;
   room.traverse(o=>{if(o.isMesh&&o.material?.map){const map=o.material.map;assert.ok(map.isDataTexture);assert.equal(map.image.width,128);assert.equal(map.image.height,128);assert.ok(Number.isFinite(o.material.roughness));assert.ok(map.image.data[0]>150);textured++;}});
   assert.ok(textured>14,world.name);disposeSceneObject(room);
+ }
+});
+
+test('orthographic god view contains every map corner on phones and desktops',()=>{
+ for(const w of Object.values(WORLDS))for(const a of [.48,.65,1,1.78,2.4]){
+  const f=overviewFrame(w,a),cam=new T.OrthographicCamera(f.left,f.right,f.top,f.bottom,.1,220);
+  cam.position.set(0,100,.001);cam.up.set(0,0,-1);cam.lookAt(0,0,0);cam.updateMatrixWorld(true);
+  for(const [x,z] of [[-w.halfX,-w.halfZ],[w.halfX,-w.halfZ],[-w.halfX,w.halfZ],[w.halfX,w.halfZ]]){
+   const p=new T.Vector3(x,0,z).project(cam);assert.ok(Math.abs(p.x)<.94&&Math.abs(p.y)<.94);
+  }
  }
 });

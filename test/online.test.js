@@ -37,7 +37,7 @@ test('real Worker + Durable Object WebSockets: health, authorization, 8 seats, s
   const health=await mf.dispatchFetch(origin+'/api/health');assert.deepEqual(await health.json(),{ok:true,version:VERSION});
   assert.equal((await mf.dispatchFetch(origin+'/api/room/PARTY1')).status,426);
   assert.equal((await mf.dispatchFetch(origin+'/api/room/PARTY1',{headers:{Upgrade:'websocket',Origin:'https://outside.example'}})).status,403);
-  for(const character of ['almond','yuzu','sesame','mocha','chestnut','sprout','biscuit','sunny'])clients.push(await connect(mf,'PARTY1',character,'yard'));
+  for(const character of ['almond','yuzu','sesame','mocha','chestnut','sprout','biscuit','pudding'])clients.push(await connect(mf,'PARTY1',character,'yard'));
   const [host,cat,mouse]=clients;
   await until(()=>clients.every(c=>c.state?.players.length===8),'eight clients synchronized');
   assert.equal(host.state.map,'yard');assert.equal(host.state.host,host.id);assert.equal(host.state.time,180);
@@ -50,7 +50,9 @@ test('real Worker + Durable Object WebSockets: health, authorization, 8 seats, s
   cat.send({type:'start'});await until(()=>cat.errors.length===2,'non-host start rejection');
   host.send({type:'start'});await until(()=>clients.slice(0,8).every(c=>c.state?.phase==='playing'),'round start synchronization');
 
-  assert.ok(host.state.time>179&&host.state.time<=180);
+  assert.ok(host.state.time>179&&host.state.time<=180);assert.equal(host.state.duck.character,'sunny');assert.ok(host.state.food.some(f=>f.kind==='box'));
+  host.send({type:'input',x:0,z:0,skill:true});await until(()=>host.state.food.some(f=>f.kind==='decoy'&&f.active),'server-authoritative skill');
+  host.send({type:'input',x:0,z:0,skill:false});
   const before=host.state.players.find(p=>p.id===host.id).x;
   host.send({type:'input',x:1,z:0,dash:false,jump:true});
   await until(()=>host.state.players.find(p=>p.id===host.id).y>.15,'authoritative jump');

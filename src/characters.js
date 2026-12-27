@@ -14,10 +14,14 @@ export const CHARACTERS={
  marble:c('墨丸','cat','#3b404c','#e9e0d7','#edbd5f',4.9,2.6,3.3,'goggles','跳躍追擊'),
  biscuit:c('餅乾','neutral','#bb8b60','#f8e4c8','#698ec0',4.9,2.7,2.7,'dog','零食護衛'),
  cloud:c('棉花','neutral','#e5d7c5','#fff2df','#d17880',5.3,3.0,3.1,'dog','靈活尋食'),
- sunny:c('小日','neutral','#f4ca54','#fff0b8','#e88b49',5.5,3.3,3.4,'duck','高跳尋寶')
+ pudding:c('布丁','neutral','#d2ab77','#fff1da','#6da6c8',4.8,2.6,3.1,'dog','震地追擊'),
+ sunny:{...c('小日','neutral','#f4ca54','#fff0b8','#e88b49',5.5,3.3,3.4,'duck','寶箱嚮導'),npc:true}
 };
-export const ROLE_LABEL={mouse:'起司鼠',cat:'追捕貓',neutral:'點心隊'};
-export const ROLE_ICON={mouse:'🐭',cat:'🐱',neutral:'🐾'};
+export const ROLE_LABEL={mouse:'起司鼠',cat:'追捕貓',neutral:'護衛犬'};
+export const ROLE_ICON={mouse:'🐭',cat:'🐱',neutral:'🐶'};
 const defaults={mouse:'almond',cat:'yuzu',neutral:'biscuit'};
 export function characterId(id,role='mouse'){return typeof id==='string'&&Object.hasOwn(CHARACTERS,id)?id:typeof role==='string'&&Object.hasOwn(defaults,role)?defaults[role]:'almond';}
 export const characterFor=(id,role)=>CHARACTERS[characterId(id,role)];
+
+export const PLAYABLE_CHARACTERS=Object.fromEntries(Object.entries(CHARACTERS).filter(([,c])=>!c.npc));
+export const playableCharacterId=(id,role)=>typeof id==='string'&&Object.hasOwn(PLAYABLE_CHARACTERS,id)?id:characterId(undefined,role);

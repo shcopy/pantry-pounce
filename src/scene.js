@@ -2,7 +2,7 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {worldFor} from './worlds.js';
 import {characterFor} from './characters.js';
-import {followFrame} from './camera.js';
+import {followFrame,overviewFrame} from './camera.js';
 import {SURFACES} from './surfaces.js';
 const mat=(c,roughness=.78,metalness=0,map=null)=>new T.MeshStandardMaterial({color:c,roughness,metalness,map});
 const M={wood:mat('#bd8654',.76,0,SURFACES.wood),woodDark:mat('#835535',.80,0,SURFACES.wood),woodLight:mat('#e5b77d',.68,0,SURFACES.wood),cream:mat('#fff1d4',.60,0,SURFACES.ceramic),mint:mat('#80c6b2',.67,0,SURFACES.paint),blue:mat('#729ac0',.64,0,SURFACES.paint),dark:mat('#513c51'),cheese:mat('#ffc84d'),hole:mat('#c77c31'),leaf:mat('#78a96d'),brick:mat('#ad695c'),metal:mat('#91a6b2',.40,.28,SURFACES.metal),grass:mat('#8fb16f'),dirt:mat('#c0a17c'),fire:mat('#f4a442'),pink:mat('#e8a1ae'),eye:mat('#332537')};
@@ -50,8 +50,10 @@ export function buildCharacter(id,role){
  if(spec.style==='backpack'){soft(body,.62,.60,.32,accent,0,.53,-.49);soft(body,.38,.18,.08,M.cream,0,.67,-.68);}
  const ring=mesh(new T.RingGeometry(.63,.73,32),new T.MeshBasicMaterial({color:cat?'#fa9776':spec.role==='neutral'?'#a2e4b7':'#f8d75f',side:T.DoubleSide,transparent:true,opacity:.8}),g,0,.025,0);ring.rotation.x=-Math.PI/2;
  const trail=new T.Group();g.add(trail);
+ const pulse=mesh(new T.RingGeometry(.85,1.0,40),new T.MeshBasicMaterial({color:cat?'#ffad72':spec.role==='neutral'?'#85e5e7':'#ffe37a',side:T.DoubleSide,transparent:true,opacity:.45,depthWrite:false}),g,0,.055,0);pulse.rotation.x=-Math.PI/2;pulse.visible=false;pulse.castShadow=false;
+ const shield=mesh(new T.SphereGeometry(1.08,20,14),new T.MeshBasicMaterial({color:'#82daf2',transparent:true,opacity:.15,depthWrite:false,side:T.DoubleSide}),g,0,.92,0);shield.castShadow=false;shield.visible=false;
  for(let i=0;i<3;i++){const puff=ball(trail,.16+i*.045,new T.MeshBasicMaterial({color:spec.accent,transparent:true,opacity:.32-i*.08,depthWrite:false}),0,.15,-.7-i*.42,1,.46,1);puff.castShadow=false;}
- trail.visible=false;g.userData={body,head,tail,torso,feet,arms,eyes,ears,ring,trail,silhouette,torsoY:torso.scale.y,character:id,role:spec.role,phase:0,pace:0};return g;
+ trail.visible=false;g.userData={body,head,tail,torso,feet,arms,eyes,ears,ring,trail,pulse,shield,silhouette,torsoY:torso.scale.y,character:id,role:spec.role,phase:0,pace:0};return g;
 }
 export function animateCharacter(node,p,dist,dt,clock){
  const d=node.userData,{body,head,tail,torso,feet,arms,eyes,trail,silhouette}=d;
@@ -67,9 +69,14 @@ export function animateCharacter(node,p,dist,dt,clock){
  arms.forEach((arm,i)=>{arm.rotation.x=(i===0?1:-1)*gait*.65-(air?.48:0);});
  tail.rotation.y=Math.sin(clock*5+d.phase*.12)*(.12+d.pace*.12);
  const blink=(clock+((node.id%11)*.37))%4.3<.13;eyes.forEach(e=>{e.scale.y=blink?.12:1;});
- trail.rotation.y=body.rotation.y;trail.visible=p.dashLeft>0;trail.children.forEach((q,i)=>q.scale.setScalar(.8+Math.sin(clock*25-i)*.15));
+ trail.rotation.y=body.rotation.y;trail.visible=p.dashLeft>0||p.boost>0;d.pulse.visible=p.powerLeft>0;d.pulse.scale.setScalar(1+Math.max(0,1-(p.powerLeft||0)/.7)*(p.role==='neutral'?1.5:.85));d.shield.visible=p.shield>0;trail.children.forEach((q,i)=>q.scale.setScalar(.8+Math.sin(clock*25-i)*.15));
 }
-function foodModel(kind){let g=new T.Group();if(kind==='treat'){ball(g,.28,M.leaf,0,.25,0,1,.7,1);ball(g,.20,M.fire,0,.43,0,.9,.58,.9);return g;}let shape=new T.Shape();shape.moveTo(-.38,-.25);shape.lineTo(.38,-.25);shape.lineTo(-.25,.39);shape.closePath();let m=mesh(new T.ExtrudeGeometry(shape,{depth:.24,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:1,steps:1}),M.cheese,g);m.rotation.x=-Math.PI/2;m.position.y=.2;for(let [x,z,r] of [[-.17,.09,.067],[.1,.12,.064],[-.23,-.18,.055]])ball(g,r,M.hole,x,.46,z,1,.22,1);return g;}
+function foodModel(kind){let g=new T.Group();
+ if(kind==='chest'){soft(g,1.03,.63,.72,M.woodDark,0,.36,0,.13);soft(g,1.08,.29,.75,M.woodLight,0,.78,0,.13);for(const x of [-.36,.36])soft(g,.115,.82,.78,M.cheese,x,.48,0,.04);soft(g,.25,.29,.11,M.cheese,0,.58,.41,.045);ball(g,.085,M.dark,0,.56,.49,.65,1,.40);return g;}
+ if(kind==='box'){soft(g,.78,.78,.78,M.blue,0,.39,0,.12);soft(g,.65,.08,.65,M.cheese,0,.79,0,.035);for(const x of [-.24,.24])ball(g,.095,M.cream,x,.42,.41);soft(g,.12,.58,.81,M.pink,0,.4,0,.04);soft(g,.80,.12,.81,M.pink,0,.48,0,.04);return g;}
+ if(kind==='decoy'){ball(g,.34,M.woodLight,0,.16,0,1,.42,1);for(const [x,z] of [[-.11,.12],[.16,.10],[.05,-.16]])ball(g,.07,M.woodDark,x,.32,z,1,.4,1);return g;}
+ if(kind==='banana'){for(let i=-1;i<=1;i++){const leaf=ball(g,.28,M.cheese,i*.19,.12,.08,.49,.33,1.2);leaf.rotation.y=i*.70;}ball(g,.11,M.hole,0,.16,-.17);return g;}
+ if(kind==='treat'){ball(g,.28,M.leaf,0,.25,0,1,.7,1);ball(g,.20,M.fire,0,.43,0,.9,.58,.9);return g;}let shape=new T.Shape();shape.moveTo(-.38,-.25);shape.lineTo(.38,-.25);shape.lineTo(-.25,.39);shape.closePath();let m=mesh(new T.ExtrudeGeometry(shape,{depth:.24,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:1,steps:1}),M.cheese,g);m.rotation.x=-Math.PI/2;m.position.y=.2;for(let [x,z,r] of [[-.17,.09,.067],[.1,.12,.064],[-.23,-.18,.055]])ball(g,r,M.hole,x,.46,z,1,.22,1);return g;}
 const themes={
  kitchen:{sky:'#cbe5ea',floor:['#f0e2ce','#aacfc9'],wall:'#e6e4ce',trim:'#80a99d',surface:'ceramic',light:['#fff0d9','#a5cad3','#ffeac9','#d5ecff']},
  yard:{sky:'#a9dceb',floor:['#91bc6a','#96c16d'],wall:'#e3c5a0',trim:'#6b9853',surface:'grass',light:['#e5f7ff','#a4c28c','#fff0bd','#cae8ff']},
@@ -210,28 +217,30 @@ export function buildRoom(w){
  return room;
 }
 export function makeScene(container){
- const scene=new T.Scene();const camera=new T.PerspectiveCamera(46,1,.1,220),renderer=new T.WebGLRenderer({antialias:true});const mobile=matchMedia('(pointer:coarse)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.3:1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;container.append(renderer.domElement);
+ const scene=new T.Scene();const camera=new T.PerspectiveCamera(46,1,.1,220),overview=new T.OrthographicCamera(-20,20,20,-20,.1,220),renderer=new T.WebGLRenderer({antialias:true});const mobile=matchMedia('(pointer:coarse)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.3:1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;container.append(renderer.domElement);
  const ambient=new T.HemisphereLight('#fff3df','#c1a4b1',2.0);scene.add(ambient);const sun=new T.DirectionalLight('#ffe4ba',2.65);sun.position.set(-17,32,18);sun.castShadow=true;sun.shadow.mapSize.set(mobile?1024:1536,mobile?1024:1536);sun.shadow.normalBias=.025;Object.assign(sun.shadow.camera,{left:-39,right:39,top:39,bottom:-39,far:100});sun.shadow.bias=-.0005;scene.add(sun);const rim=new T.DirectionalLight('#d5ecff',.65);rim.position.set(18,12,-15);scene.add(rim);
  let room=null,currentMap=null;const characters=new Map(),foods=new Map();
  function label(name,mine){const c=document.createElement('canvas');c.width=384;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle=mine?'#f8ce66':'#281f37dd';ctx.roundRect(0,0,384,80,25);ctx.fill();ctx.fillStyle=mine?'#302238':'#fff5e9';ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(mine?'你 · '+name:name,192,40,350);const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;const s=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false,depthWrite:false,toneMapped:false}));s.scale.set(mine?3.1:2.65,mine?.64:.55,1);s.position.y=2.3;s.renderOrder=mine?30:20;return s;}
  function clear(map){for(const node of map.values())disposeSceneObject(node);map.clear();}
  function loadMap(id){if(currentMap===id)return;currentMap=id;if(room)disposeSceneObject(room);clear(characters);clear(foods);const w=worldFor(id),theme=themes[w.theme],sky=theme.sky;ambient.color.set(theme.light[0]);ambient.groundColor.set(theme.light[1]);sun.color.set(theme.light[2]);rim.color.set(theme.light[3]);scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,70,130);room=buildRoom(w);scene.add(room);}
  function resize(){let w=container.clientWidth,h=container.clientHeight;renderer.setSize(w,h);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();}window.addEventListener('resize',resize);resize();camera.position.set(0,38,39);
- let menuCam=0,wide=false,previousView='',previousMap=null,previousPlayer=null;const aim=new T.Vector3(),dest=new T.Vector3(),destAim=new T.Vector3();
+ let menuCam=0,viewMode='follow',previousView='',previousMap=null,previousPlayer=null;const aim=new T.Vector3(),dest=new T.Vector3(),destAim=new T.Vector3();
  function draw(state,id,dt,menu=false){
   if(state)loadMap(state.map);
   const view=menu?'menu':'game';
   if(menu){menuCam+=dt*.35;const p=state?.players[0],cx=p?.x||0,cz=p?.z||0;const offset=camera.aspect>1?-4:0;dest.set(cx+Math.sin(menuCam)*5,9.0,cz+12.7);destAim.set(cx+offset,.75,cz);}
-  else if(state){const p=state.players.find(p=>p.id===id)||state.players[0],f=followFrame(worldFor(state.map),p,camera.aspect,wide);dest.set(f.position.x,f.position.y,f.position.z);destAim.set(f.target.x,f.target.y,f.target.z);}
+  else if(state){const p=state.players.find(p=>p.id===id)||state.players[0],f=followFrame(worldFor(state.map),p,camera.aspect,viewMode==='wide');dest.set(f.position.x,f.position.y,f.position.z);destAim.set(f.target.x,f.target.y,f.target.z);}
   if(state){const snap=view!==previousView||state.map!==previousMap||id!==previousPlayer||aim.distanceTo(destAim)>16;const ease=snap?1:1-Math.exp(-Math.max(0,dt)*9);camera.position.lerp(dest,ease);aim.lerp(destAim,ease);camera.lookAt(aim);previousView=view;previousMap=state.map;previousPlayer=id;}
   if(state){
-   for(let p of state.players){let node=characters.get(p.id);if(node&&(node.userData.character!==p.character||node.userData.label!==p.name)){disposeSceneObject(node);characters.delete(p.id);node=null;}if(!node){node=buildCharacter(p.character,p.role);node.userData.label=p.name;node.add(label(p.name,p.id===id));scene.add(node);characters.set(p.id,node);node.position.set(p.x,p.y||0,p.z);}
+   const displayPlayers=state.phase!=='lobby'&&state.duck?[...state.players,state.duck]:state.players;
+   for(let p of displayPlayers){let node=characters.get(p.id);if(node&&(node.userData.character!==p.character||node.userData.label!==p.name)){disposeSceneObject(node);characters.delete(p.id);node=null;}if(!node){node=buildCharacter(p.character,p.role);node.userData.label=p.name;node.add(label(p.name,p.id===id));scene.add(node);characters.set(p.id,node);node.position.set(p.x,p.y||0,p.z);}
     const dist=Math.hypot(node.position.x-p.x,node.position.z-p.z),ease=dist>4?1:Math.min(1,dt*14);node.position.x+=(p.x-node.position.x)*ease;node.position.z+=(p.z-node.position.z)*ease;node.position.y+=((p.y||0)-node.position.y)*Math.min(1,dt*18);animateCharacter(node,p,dist,dt,performance.now()/1000);node.userData.ring.visible=p.id===id||menu&&p===state.players[0];node.userData.body.visible=p.stun<=0||Math.floor(performance.now()/130)%2===0;node.visible=true;
    }
-   for(let [id,node] of characters)if(!state.players.some(p=>p.id===id)){disposeSceneObject(node);characters.delete(id);}
-   for(let f of state.food){let node=foods.get(f.id);if(!node){node=foodModel(f.kind);scene.add(node);foods.set(f.id,node);node.position.set(f.x,0,f.z);}node.visible=f.active;node.rotation.y+=dt*.8;node.position.y=(f.y||0)+.11+Math.sin(performance.now()*.003+f.id)*.09;}
+   for(let [id,node] of characters)if(!displayPlayers.some(p=>p.id===id)){disposeSceneObject(node);characters.delete(id);}
+   for(let f of state.food){let node=foods.get(f.id);if(!node){node=foodModel(f.kind);scene.add(node);foods.set(f.id,node);node.position.set(f.x,0,f.z);}node.visible=f.active;node.rotation.y+=dt*(f.kind==='banana'||f.kind==='decoy'?.15:.8);node.position.y=(f.y||0)+(f.kind==='banana'||f.kind==='decoy'?.015:.11+Math.sin(performance.now()*.003+f.id)*.09);}
+   for(const [id,node] of foods)if(!state.food.some(f=>f.id===id)){disposeSceneObject(node);foods.delete(id);}
   }
-  renderer.render(scene,camera);
+  if(!menu&&state&&viewMode==='overview'){const f=overviewFrame(worldFor(state.map),camera.aspect);Object.assign(overview,f);overview.position.set(0,100,.001);overview.up.set(0,0,-1);overview.lookAt(0,0,0);overview.updateProjectionMatrix();renderer.render(scene,overview);}else renderer.render(scene,camera);
  }
- return {draw,setWide(value){wide=!!value;}};
+ return {draw,setMode(mode){viewMode=['follow','wide','overview'].includes(mode)?mode:'follow';}};
 }

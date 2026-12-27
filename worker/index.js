@@ -1,6 +1,6 @@
 import {createGame,addPlayer,removePlayer,startGame,setMap,setInput,stepGame,snapshot,LIMIT} from '../src/game.js';
 import {VERSION} from '../src/version.js';
-const ZERO={x:0,z:0,dash:false,jump:false};
+const ZERO={x:0,z:0,dash:false,jump:false,skill:false,item:false};
 const INPUT_TIMEOUT=850;
 export default {
  async fetch(request,env){

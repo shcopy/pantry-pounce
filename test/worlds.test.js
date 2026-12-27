@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,addPlayer,startGame,setMap,setInput,stepGame,snapshot,GOALS} from '../src/game.js';
 import {WORLDS,worldFor,spawns,contains} from '../src/worlds.js';
-import {CHARACTERS,characterId} from '../src/characters.js';
+import {CHARACTERS,PLAYABLE_CHARACTERS,characterId} from '../src/characters.js';
 
 test('four maps with distinct geometry, safe spawns, and accessible food',()=>{
  assert.equal(Object.keys(WORLDS).length,4);
@@ -17,10 +17,10 @@ test('four maps with distinct geometry, safe spawns, and accessible food',()=>{
  assert.equal(sizes.size,4);
 });
 test('14 original profiles; server derives team from valid character',()=>{
- assert.equal(Object.keys(CHARACTERS).length,14);
+ assert.equal(Object.keys(PLAYABLE_CHARACTERS).length,14);assert.equal(Object.keys(CHARACTERS).length,15);
  assert.equal(characterId('__proto__','__proto__'),'almond');
  assert.equal(characterId({toString:false},{}),'almond');
- const g=createGame();const p=addPlayer(g,'p','測試','cat',false,'sunny');assert.equal(p.role,'neutral');assert.equal(p.character,'sunny');
+ const g=createGame();const p=addPlayer(g,'p','測試','cat',false,'pudding');assert.equal(p.role,'neutral');assert.equal(p.character,'pudding');const forbidden=addPlayer(g,'duck','npc','cat',false,'sunny');assert.equal(forbidden.character,'yuzu');
 });
 test('only host may change map before or after rounds',()=>{
  const g=createGame();addPlayer(g,'a','a','cat');addPlayer(g,'b','b','mouse');
@@ -41,11 +41,10 @@ test('holding jump does not repeat automatically',()=>{
  for(let i=0;i<60;i++)stepGame(g,.05);
  assert.equal(m.y,0);assert.equal(m.grounded,true);
 });
-test('neutral team collects treats and cannot collect cheese',()=>{
- const {g,n}=match();const f=g.food.find(f=>f.kind==='treat'),c=g.food.find(f=>f.kind==='cheese'&&f.y===0);
- n.x=c.x;n.z=c.z;stepGame(g,.05);assert.equal(n.score,0);
- n.x=f.x;n.z=f.z;stepGame(g,.05);assert.equal(n.score,1);assert.equal(g.neutralScore,1);
- g.neutralScore=GOALS.neutral;stepGame(g,.05);assert.equal(g.phase,'playing');g.time=.01;stepGame(g,.05);assert.equal(g.winner,'neutral');
+test('dog cannot collect cheese and treat refuels a spent skill',()=>{
+ const {g,n}=match();const cheese=g.food.find(f=>f.kind==='cheese'&&f.y===0),treat=g.food.find(f=>f.kind==='treat');
+ n.x=cheese.x;n.z=cheese.z;stepGame(g,.05);assert.equal(n.score,0);
+ n.skillCooldown=8;n.x=treat.x;n.z=treat.z;stepGame(g,.05);assert.equal(treat.active,false);assert.ok(n.skillCooldown<4);
 });
 test('cat cannot tag mice on a different vertical level',()=>{
  const {g,m,c}=match();c.x=m.x;c.z=m.z;m.y=2.5;m.grounded=false;m.vy=0;stepGame(g,.05);assert.equal(g.catScore,0);
