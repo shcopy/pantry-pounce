@@ -1,3 +1,4 @@
+import {SPECIALS,siteAt} from './specials.js';
 import {DEFAULT_WORLD,worldFor,worldId,spawns,contains,makeFood} from './worlds.js';
 import {characterFor,playableCharacterId} from './characters.js';
 export const LIMIT=8,ROUND_SECONDS=180,HALF_X=worldFor(DEFAULT_WORLD).halfX,HALF_Z=worldFor(DEFAULT_WORLD).halfZ;
@@ -8,7 +9,12 @@ export const POINTS={cheese:1,tag:6,dogTag:8,decoy:2,chest:8};
 export const SKILL_SECONDS={mouse:11,cat:10,neutral:10};
 export const SKILL_LABEL={mouse:'誘餌',cat:'飛撲',neutral:'震地'};
 export const ITEMS={turbo:{name:'加速糖果',icon:'🍬'},bubble:{name:'防護泡泡',icon:'🫧'},banana:{name:'香蕉皮',icon:'🍌'},spring:{name:'彈簧跳躍',icon:'🌀'}};
-export const EVENTS={chest:{title:'小鴨送來寶箱！',duration:14,description:'任何陣營都能搶奪'},double:{title:'雙倍得分！',duration:12,description:'所有得分 ×2'},rush:{title:'狂歡追逐！',duration:11,description:'所有角色移動加速'}};
+function deckFor(map){
+ const special=SPECIALS[map].kind;
+ const [one,two]=Math.random()<.5?['double','rush']:['rush','double'];
+ return ['chest',special,one,special,two,special];
+}
+export const EVENTS={...Object.fromEntries(Object.values(SPECIALS).map(s=>[s.kind,{...s,duration:15}])),chest:{title:'小鴨送來寶箱！',duration:14,description:'任何陣營都能搶奪'},double:{title:'雙倍得分！',duration:12,description:'所有得分 ×2'},rush:{title:'狂歡追逐！',duration:11,description:'所有角色移動加速'}};
 const G=18,EMPTY_INPUT={x:0,z:0,dash:false,jump:false,skill:false,item:false};
 function duckFor(w){
  const points=makeFood(w).filter(f=>f.y===0).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));
@@ -20,7 +26,7 @@ function initialFood(w){
  for(const [i,sx,sz] of [[0,-1,-1],[1,1,-1],[2,-1,1],[3,1,1]]){
   const f=food.filter(q=>q.y===0&&q.x*sx>0&&q.z*sz>0).sort((a,b)=>Math.hypot(a.x-sx*w.halfX*.45,a.z-sz*w.halfZ*.45)-Math.hypot(b.x-sx*w.halfX*.45,b.z-sz*w.halfZ*.45))[0];
   if(!f)continue;
-  for(const [dx,dz] of [[1.65,0],[-1.65,0],[0,1.65],[0,-1.65]]){if(!blocked(w,f.x+dx,f.z+dz,.70,0)&&!food.some(q=>distance(q,{x:f.x+dx,z:f.z+dz})<1.2)){food.push({id:200+i,kind:'box',x:f.x+dx,z:f.z+dz,y:0,active:true,respawn:0});break;}}
+  for(const [dx,dz] of [[1.65,0],[-1.65,0],[0,1.65],[0,-1.65]]){if(!blocked(w,f.x+dx,f.z+dz,.96,0)&&!food.some(q=>distance(q,{x:f.x+dx,z:f.z+dz})<1.2)){food.push({id:200+i,kind:'box',x:f.x+dx,z:f.z+dz,y:0,active:true,respawn:0});break;}}
  }
  return food;
 }
@@ -29,15 +35,15 @@ export function addPlayer(g,id,name,role,bot=false,character){
  if(g.players.length>=LIMIT||g.players.some(p=>p.id===id))return null;
  const model=playableCharacterId(character,role),kind=characterFor(model).role;
  const [x,z]=spawns(worldFor(g.map)).find(([x,z])=>!g.players.some(p=>Math.hypot(p.x-x,p.z-z)<1.8))||spawns(worldFor(g.map))[0];
- const p={id,name:(typeof name==='string'?name:'玩家').trim().slice(0,18)||'玩家',role:kind,character:model,x,y:0,z,vy:0,grounded:true,angle:0,score:0,dash:0,dashLeft:0,skillCooldown:0,powerLeft:0,item:null,itemHeld:false,boost:0,shield:0,slow:0,stun:0,bot,input:{...EMPTY_INPUT},jumpHeld:false,skillHeld:false};
+ const p={id,name:(typeof name==='string'?name:'玩家').trim().slice(0,18)||'玩家',role:kind,character:model,x,y:0,z,vy:0,grounded:true,angle:0,score:0,dash:0,dashLeft:0,skillCooldown:0,powerLeft:0,siteCooldown:0,slip:0,slideX:0,slideZ:0,item:null,itemHeld:false,boost:0,shield:0,slow:0,stun:0,bot,input:{...EMPTY_INPUT},jumpHeld:false,skillHeld:false};
  g.players.push(p);if(!g.host&&!bot)g.host=id;return p;
 }
 export function removePlayer(g,id){g.players=g.players.filter(p=>p.id!==id);if(g.host===id)g.host=g.players.find(p=>!p.bot)?.id||null;if(!g.players.length)Object.assign(g,createGame(g.map));}
 export function setMap(g,id,map){if(id!==g.host||g.phase==='playing'||typeof map!=='string'||worldId(map)!==map)return false;const fresh=createGame(map);Object.assign(g,{map:fresh.map,food:fresh.food,duck:fresh.duck,event:null,eventClock:16,nextItemId:10000});g.players.forEach((p,i)=>{[p.x,p.z]=spawns(worldFor(g.map))[i];p.y=0;p.vy=0;p.grounded=true;});return true;}
 export function startGame(g,id){
  if(id!==g.host||g.phase==='playing'||!g.players.some(p=>p.role==='cat')||!g.players.some(p=>p.role==='mouse'))return false;
- const fresh=createGame(g.map);Object.assign(g,{phase:'playing',time:ROUND_SECONDS,food:fresh.food,duck:fresh.duck,nextItemId:fresh.nextItemId,event:null,eventClock:16,eventDeck:['chest',...(Math.random()<.5?['double','rush']:['rush','double'])],mouseScore:0,catScore:0,neutralScore:0,winner:null,teamSizes:Object.fromEntries(Object.keys(GOALS).map(role=>[role,g.players.filter(p=>p.role===role).length]))});
- g.players.forEach((p,i)=>{[p.x,p.z]=spawns(worldFor(g.map))[i];Object.assign(p,{y:0,vy:0,grounded:true,score:0,stun:0,dash:0,dashLeft:0,skillCooldown:0,powerLeft:0,item:null,itemHeld:false,boost:0,shield:0,slow:0,jumpHeld:false,skillHeld:false,input:{...EMPTY_INPUT}});});return true;
+ const fresh=createGame(g.map);Object.assign(g,{phase:'playing',time:ROUND_SECONDS,food:fresh.food,duck:fresh.duck,nextItemId:fresh.nextItemId,event:null,eventClock:16,eventDeck:deckFor(g.map),mouseScore:0,catScore:0,neutralScore:0,winner:null,teamSizes:Object.fromEntries(Object.keys(GOALS).map(role=>[role,g.players.filter(p=>p.role===role).length]))});
+ g.players.forEach((p,i)=>{[p.x,p.z]=spawns(worldFor(g.map))[i];Object.assign(p,{y:0,vy:0,grounded:true,score:0,stun:0,dash:0,dashLeft:0,skillCooldown:0,powerLeft:0,siteCooldown:0,slip:0,slideX:0,slideZ:0,item:null,itemHeld:false,boost:0,shield:0,slow:0,jumpHeld:false,skillHeld:false,input:{...EMPTY_INPUT}});});return true;
 }
 export function setInput(p,input){if(!p||!input)return;let {x,z}=input;if(!Number.isFinite(x)||!Number.isFinite(z))return;let n=Math.max(1,Math.hypot(x,z));p.input={x:x/n,z:z/n,dash:input.dash===true,jump:input.jump===true,skill:input.skill===true,item:input.item===true};}
 const radius=p=>p.role==='cat'?.62:p.role==='neutral'?.55:.43;
@@ -57,7 +63,9 @@ function chooseChest(w,g){
 }
 export function activateEvent(g,kind){
  if(g.phase!=='playing'||typeof kind!=='string'||!Object.hasOwn(EVENTS,kind))return false;
- const def=EVENTS[kind];g.event={kind,title:def.title,description:def.description,remaining:def.duration};
+ const def=EVENTS[kind];
+ if(def.centers&&kind!==SPECIALS[g.map].kind)return false;
+ g.event={kind,title:def.title,description:def.description,remaining:def.duration,duration:def.duration,taken:0};
  if(kind==='chest'){
   const w=worldFor(g.map),{x,z}=chooseChest(w,g);
   g.food=g.food.filter(f=>f.kind!=='chest');
@@ -71,8 +79,31 @@ function updateEvent(g,dt){
  if(g.event){g.event.remaining=Math.max(0,g.event.remaining-dt);if(g.event.remaining<=0)g.event=null;}
  g.eventClock=Math.max(0,g.eventClock-dt);
  if(g.eventClock<=0&&g.time>7){
-  if(!g.eventDeck.length)g.eventDeck=['chest',...(Math.random()<.5?['double','rush']:['rush','double'])];
+  if(!g.eventDeck.length)g.eventDeck=deckFor(g.map);
   activateEvent(g,g.eventDeck.shift());g.eventClock=27;
+ }
+}
+function affectPlayer(g,p){
+ if(p.siteCooldown>0)return;
+ const i=siteAt(g,p);
+ if(i<0)return;
+ const event=g.event;
+ if(event.kind==='vault'){
+  event.taken|=1<<i;
+  award(g,p,3);
+  return;
+ }
+ if(event.kind==='spray'){
+  p.grounded=false;
+  p.vy=Math.sqrt(2*G*5.1);
+  p.siteCooldown=2.5;
+ }else if(!p.shield){
+  if(event.kind==='potion')p.slow=Math.max(p.slow,.65);
+  if(event.kind==='candy'){
+   p.slip=.55;
+   p.slideX=Math.sin(p.angle);p.slideZ=Math.cos(p.angle);
+   p.siteCooldown=1.8;
+  }
  }
 }
 function applySkill(g,p){
@@ -127,7 +158,7 @@ function tag(g,attacker,victim,w){
  if(victim.shield>0){victim.shield=0;victim.stun=.28;return;}
  victim.stun=2.25;award(g,attacker,attacker.role==='neutral'?POINTS.dogTag:POINTS.tag);
  const safe=spawns(w).sort((a,b)=>Math.hypot(b[0]-attacker.x,b[1]-attacker.z)-Math.hypot(a[0]-attacker.x,a[1]-attacker.z))[0];
- [victim.x,victim.z]=safe;Object.assign(victim,{y:0,vy:0,grounded:true});
+ [victim.x,victim.z]=safe;Object.assign(victim,{y:0,vy:0,grounded:true,slip:0});
 }
 export function stepGame(g,dt){
  if(g.phase!=='playing'||!Number.isFinite(dt))return;dt=Math.min(.1,Math.max(0,dt));const w=worldFor(g.map);
@@ -138,6 +169,7 @@ export function stepGame(g,dt){
   if(p.bot)setInput(p,botInput(g,p));
   p.stun=Math.max(0,p.stun-dt);p.dash=Math.max(0,p.dash-dt);p.dashLeft=Math.max(0,p.dashLeft-dt);
   p.skillCooldown=Math.max(0,p.skillCooldown-dt);p.powerLeft=Math.max(0,p.powerLeft-dt);p.boost=Math.max(0,p.boost-dt);p.shield=Math.max(0,p.shield-dt);p.slow=Math.max(0,p.slow-dt);
+  p.siteCooldown=Math.max(0,p.siteCooldown-dt);p.slip=Math.max(0,p.slip-dt);
   if(p.stun>0)continue;
   const spec=characterFor(p.character,p.role),{x,z,dash,jump,skill,item}=p.input;
   if(item&&!p.itemHeld)useItem(g,p);p.itemHeld=item;
@@ -147,9 +179,15 @@ export function stepGame(g,dt){
   if(p.grounded&&p.y>support(w,p)+.06)p.grounded=false;
   if(!p.grounded){p.vy-=G*dt;p.y+=p.vy*dt;}
   let speed=spec.speed*(p.dashLeft>0?2:1)*(g.event?.kind==='rush'?1.25:1)*(p.boost>0?1.40:1)*(p.slow>0?.55:1),r=radius(p);
-  if(Math.abs(x)+Math.abs(z)>.01){p.angle=Math.atan2(x,z);let nx=p.x+x*speed*dt,nz=p.z+z*speed*dt;if(!blocked(w,nx,p.z,r,p.y))p.x=nx;if(!blocked(w,p.x,nz,r,p.y))p.z=nz;}
+  if(p.slip>0){
+   const slide=dt*11*p.slip/.55;
+   if(!blocked(w,p.x+p.slideX*slide,p.z,r,p.y))p.x+=p.slideX*slide;
+   if(!blocked(w,p.x,p.z+p.slideZ*slide,r,p.y))p.z+=p.slideZ*slide;
+   p.angle+=dt*11.42;
+  }else if(Math.abs(x)+Math.abs(z)>.01){p.angle=Math.atan2(x,z);let nx=p.x+x*speed*dt,nz=p.z+z*speed*dt;if(!blocked(w,nx,p.z,r,p.y))p.x=nx;if(!blocked(w,p.x,nz,r,p.y))p.z=nz;}
   const beforeY=p.y-p.vy*dt;
   if(p.vy<=0){let surface=Math.max(0,...w.obstacles.filter(o=>contains(o,p.x,p.z,r)&&beforeY>=o.h-.06).map(o=>o.h));if(p.y<=surface+.025){p.y=surface;p.vy=0;p.grounded=true;}else if(p.grounded&&p.y>surface+.06)p.grounded=false;}
+  affectPlayer(g,p);
   for(const f of g.food){
    if(!f.active||distance(p,f)>= (f.kind==='chest'?1.25:f.kind==='decoy'||f.kind==='banana'?1.4:.95)||Math.abs(p.y-f.y)>=.85)continue;
    if(f.kind==='cheese'&&p.role==='mouse'){f.active=false;f.respawn=12;award(g,p,POINTS.cheese);}
@@ -165,4 +203,4 @@ export function stepGame(g,dt){
  for(const attacker of g.players.filter(p=>p.role==='cat'&&p.stun<=0))for(const victim of g.players.filter(p=>p.role==='mouse'&&p.stun<=0))tag(g,attacker,victim,w);
  if(g.time<=0){g.phase='ended';const ranks=Object.keys(GOALS).filter(r=>g.players.some(p=>p.role===r)).map(r=>[r,g[r+'Score']/Math.max(1,g.teamSizes[r]||1)]).sort((a,b)=>b[1]-a[1]);g.winner=ranks.length>1&&ranks[0][1]===ranks[1][1]?'draw':ranks[0]?.[0]||'draw';}
 }
-export function snapshot(g){const {eventDeck,nextItemId,...publicState}=g;return {...publicState,food:g.food.map(({id,x,y,z,kind,active})=>({id,x,y,z,kind,active})),players:g.players.map(({input,jumpHeld,skillHeld,itemHeld,...p})=>p)};}
+export function snapshot(g){const {eventDeck,nextItemId,...publicState}=g;return {...publicState,event:g.event?{...g.event}:null,food:g.food.map(({id,x,y,z,kind,active})=>({id,x,y,z,kind,active})),players:g.players.map(({input,jumpHeld,skillHeld,itemHeld,...p})=>p)};}

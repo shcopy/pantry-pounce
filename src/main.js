@@ -1,7 +1,8 @@
+import {SPECIALS,WARNING,specialFor} from './specials.js';
 import './style.css';
 import {makeScene} from './scene.js';
 import {drawMap,makeFallbackScene} from './mapview.js';
-import {createGame,addPlayer,startGame,setInput,stepGame,snapshot,SKILL_LABEL,ITEMS} from './game.js';
+import {createGame,addPlayer,startGame,setInput,stepGame,snapshot,activateEvent,SKILL_LABEL,ITEMS} from './game.js';
 import {PLAYABLE_CHARACTERS,ROLE_ICON,ROLE_LABEL,characterFor} from './characters.js';
 import {WORLDS,worldFor} from './worlds.js';
 import {makeAudio} from './audio.js';
@@ -14,13 +15,23 @@ let local=null,state=null,socket=null,myId=null,room='',mode='menu',keys=new Set
 const addOption=(select,value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);};
 for(const [role,label] of Object.entries(ROLE_LABEL)){const group=document.createElement('optgroup');group.label=label;for(const [id,c] of Object.entries(PLAYABLE_CHARACTERS))if(c.role===role)addOption(group,id,ROLE_ICON[role]+' '+c.name+'｜'+c.skill);$('role').append(group);}
 for(const [id,w] of Object.entries(WORLDS)){addOption($('map'),id,w.name+' · '+w.halfX*2+'×'+w.halfZ*2);addOption($('roomMap'),id,w.name);}
+const offline=location.protocol==='file:';
+if(offline){
+ for(const el of [$('join'),$('create'),$('code'),document.querySelector('label[for=code]')])el.hidden=true;
+ document.querySelector('.controls-copy').textContent='離線單人版 · WASD 移動 · 空白鍵跳躍 · Shift 衝刺 · Q 技能 · E 道具';
+}
+let touring=false,trial=false;
 const audio=makeAudio();
 $('sound').textContent=audio.muted?'音樂：關':'音樂：開';$('volume').value=audio.volume*100;
 $('sound').addEventListener('click',()=>{$('sound').textContent=audio.toggle()?'音樂：關':'音樂：開';});
 $('volume').addEventListener('input',()=>audio.setVolume($('volume').value/100));
 document.addEventListener('pointerdown',()=>audio.unlock(),{passive:true});document.addEventListener('keydown',()=>audio.unlock());
 function refreshPreview(){const c=characterFor($('role').value),w=worldFor($('map').value);$('characterInfo').textContent=c.skill+' · 速度 '+c.speed.toFixed(1)+' · 跳高 '+c.jump.toFixed(1)+' · 衝刺冷卻 '+c.dash.toFixed(1)+' 秒';$('mapInfo').textContent=w.description;
- preview=createGame($('map').value);const p=addPlayer(preview,'preview-'+$('role').value,c.name,c.role,true,$('role').value);p.x=3;p.z=4;const rival=addPlayer(preview,'preview-rival-'+c.role,'夥伴',c.role==='cat'?'mouse':'cat',true);rival.x=-4;rival.z=4;audio.choose(w.music);}
+ preview=createGame($('map').value);const p=addPlayer(preview,'preview-'+$('role').value,c.name,c.role,true,$('role').value);const spec=SPECIALS[preview.map],z=spec.centers[0][1];
+ p.x=-2.53;p.z=z+1.24;p.angle=.24;const rival=addPlayer(preview,'preview-rival-'+c.role,'夥伴',c.role==='cat'?'mouse':'cat',true);rival.x=2.65;rival.z=z+.83;rival.angle=-.31;
+ preview.phase='playing';activateEvent(preview,spec.kind);preview.phase='lobby';
+ preview.event.remaining-=3.4;
+ audio.choose(w.music);}
 $('role').addEventListener('change',refreshPreview);$('map').addEventListener('change',refreshPreview);refreshPreview();
 const invited=new URL(location.href).searchParams.get('room');if(invited)$('code').value=invited.toUpperCase().slice(0,8);
 function audioState(s){if(!s)return;audio.choose(worldFor(s.map).music);const me=s.players.find(x=>x.id===myId),p=previous;previous={phase:s.phase,mouse:s.mouseScore,cat:s.catScore,neutral:s.neutralScore,dash:me?.dash||0,y:me?.y||0,vy:me?.vy||0,item:me?.item,event:s.event?.kind,skill:me?.skillCooldown||0};if(!p||p.phase!==s.phase)return;if(s.phase!=='playing')return;if(s.mouseScore>p.mouse||(!p.item&&previous.item)||(!p.event&&previous.event))audio.play('pop');if(s.catScore>p.cat||s.neutralScore>p.neutral)audio.play('catch');if(previous.skill>p.skill+.5)audio.play('dash');if(previous.dash>p.dash+.3)audio.play('dash');if(previous.vy>1&&p.vy<=0)audio.play('jump');}
@@ -37,11 +48,12 @@ window.addEventListener('keyup',e=>{const k=keyMap[e.key.toLowerCase()];if(k){ke
 function releaseKeys(){keys.clear();resetStick();if(mode==='online'&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'input',...input()}));}
 window.addEventListener('blur',releaseKeys);document.addEventListener('visibilitychange',releaseKeys);
 for(let button of document.querySelectorAll('[data-key]')){const k=button.dataset.key;button.addEventListener('pointerdown',e=>{button.setPointerCapture(e.pointerId);keys.add(k);e.preventDefault();});for(let ev of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(ev,()=>keys.delete(k));}
-const viewModes=['follow','wide','overview'],viewNames=['跟隨','廣角','上帝全覽'];let viewIndex=0;const viewButton=$('cameraView'),rosterButton=$('rosterToggle');
-viewButton.addEventListener('click',()=>{viewIndex=(viewIndex+1)%viewModes.length;scene.setMode?.(viewModes[viewIndex]);viewButton.setAttribute('aria-pressed',String(viewIndex!==0));viewButton.textContent='視角：'+viewNames[viewIndex];viewButton.blur();});
+const viewModes=['follow','wide','overview','story'],viewNames=['跟隨','廣角','上帝全覽','近景'];let viewIndex=0;const viewButton=$('cameraView'),rosterButton=$('rosterToggle');
+function chooseView(index){viewIndex=index;scene.setMode?.(viewModes[viewIndex]);viewButton.setAttribute('aria-pressed',String(viewIndex!==0));viewButton.textContent='視角：'+viewNames[viewIndex];viewButton.blur();}
+viewButton.addEventListener('click',()=>chooseView((viewIndex+1)%viewModes.length));
 rosterButton.addEventListener('click',()=>{const expanded=hud.classList.toggle('show-roster');rosterButton.setAttribute('aria-expanded',String(expanded));rosterButton.blur();});
-function begin(){resetStick();hud.classList.remove('show-roster');rosterButton.setAttribute('aria-expanded','false');previous=null;playerListKey='';menu.hidden=true;hud.hidden=false;results.hidden=true;error.textContent='';keys.clear();document.activeElement?.blur();audio.unlock();}
-function exit(message=''){resetStick();previous=null;playerListKey='';const old=socket;socket=null;if(old)old.close();mode='menu';local=null;state=null;myId=null;room='';notice='';menu.hidden=false;hud.hidden=true;results.hidden=true;error.textContent=message;keys.clear();$('join').disabled=$('create').disabled=$('practice').disabled=false;refreshPreview();}
+function begin(){closeTour();$('leave').textContent=trial?'換地圖':'離開';$('replayEvent').hidden=!trial;resetStick();hud.classList.remove('show-roster');rosterButton.setAttribute('aria-expanded','false');previous=null;playerListKey='';menu.hidden=true;hud.hidden=false;results.hidden=true;error.textContent='';keys.clear();document.activeElement?.blur();audio.unlock();}
+function exit(message=''){const returnToTour=trial;trial=false;resetStick();previous=null;playerListKey='';const old=socket;socket=null;if(old)old.close();mode='menu';local=null;state=null;myId=null;room='';notice='';menu.hidden=false;hud.hidden=true;results.hidden=true;error.textContent=message;keys.clear();$('join').disabled=$('create').disabled=$('practice').disabled=false;if(returnToTour){chooseView(0);showTour($('map').value);}else refreshPreview();}
 function renderHud(){if(!state)return;hud.classList.toggle('in-round',state.phase==='playing');audioState(state);const me=state.players.find(p=>p.id===myId),w=worldFor(state.map);$('mode').textContent=(mode==='practice'?'單人練習':'線上房間')+' · '+(me?characterFor(me.character).name:'')+' · '+(me?ROLE_LABEL[me.role]:'');$('roomInfo').textContent=w.name+' · '+(mode==='online'?'代碼 '+room+' · '+state.players.length+'/8':'8 人 AI 對戰');
  const average=role=>Number((state[role+'Score']/Math.max(1,state.teamSizes?.[role]||1)).toFixed(1));$('mouseScore').textContent=average('mouse');$('catScore').textContent=average('cat');$('neutralScore').textContent=average('neutral');const t=Math.ceil(state.time);$('timer').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
  drawMap($('minimap'),state,myId);
@@ -54,12 +66,60 @@ function renderHud(){if(!state)return;hud.classList.toggle('in-round',state.phas
  $('skillTouch').textContent=cd>0?Math.ceil(cd)+'s':skillName;$('skillTouch').setAttribute('aria-label',skillName+(cd>0?' 冷卻中':' 就緒'));
  $('itemTouch').textContent=held?held.icon:'道具';$('itemTouch').setAttribute('aria-label',held?'使用 '+held.name:'目前無道具');
  $('eventInfo').hidden=state.phase!=='playing';$('eventInfo').textContent=state.event?state.event.title+' · '+state.event.description+' · '+Math.ceil(state.event.remaining)+'s':'下一事件 '+Math.ceil(state.eventClock||0)+' 秒';
+ const special=specialFor(state);
+ if(special){
+  const lead=WARNING-(state.event.duration-state.event.remaining);
+  const cleared=state.event.taken===(1<<special.centers.length)-1;
+  if(lead>0)$('eventInfo').textContent=special.title+' · '+Math.ceil(lead)+' 秒後啟動';
+  else if(cleared)$('eventInfo').textContent='所有寶箱已被搶走！';
+  if(me?.slow>0&&special.kind==='potion')$('notice').textContent='沾到魔藥了！跳出粉紅區域';
+  if(me?.slip>0)$('notice').textContent='打滑了！跳過旋轉的糖棒';
+  if(me?.siteCooldown>0&&special.kind==='spray')$('notice').textContent='借力起跳！往想去的方向移動';
+ }
  $('eventInfo').classList.toggle('active',!!state.event);
  $('itemInfo').hidden=state.phase!=='playing';$('itemInfo').textContent=held?held.icon+' '+held.name+(touchMode?' · 點道具鍵使用':' · E 使用'):'道具欄空白 · 尋找彩色道具箱';
  if(state.phase==='ended'){results.hidden=false;$('winner').textContent=state.winner==='mouse'?'鼠鼠勝利！':state.winner==='cat'?'貓咪勝利！':state.winner==='neutral'?'狗狗隊勝利！':'平手！';const mean=r=>(state[r+'Score']/Math.max(1,state.teamSizes?.[r]||1)).toFixed(1);$('finalScore').textContent='平均得分｜鼠 '+mean('mouse')+' · 貓 '+mean('cat')+' · 狗 '+mean('neutral');$('again').textContent=mode==='practice'||state.host===myId?'再玩一局':'返回大廳';}else results.hidden=true;
 }
-$('practice').addEventListener('click',()=>{mode='practice';myId='me';local=createGame($('map').value);const selected=$('role').value,c=characterFor(selected);addPlayer(local,myId,$('name').value,c.role,false,selected);const teams={cat:2,mouse:4,neutral:2};for(const [role,total] of Object.entries(teams)){const choices=Object.entries(PLAYABLE_CHARACTERS).filter(([id,q])=>q.role===role&&id!==selected);const count=total-(role===c.role?1:0);for(let i=0;i<count;i++){const [id,q]=choices[i%choices.length];addPlayer(local,'bot-'+id,q.name,role,true,id);}}startGame(local,myId);state=snapshot(local);begin();renderHud();});
-function online(code){if(!/^[A-Z0-9]{6,8}$/.test(code)){error.textContent='請輸入 6–8 位英文字母或數字。';return;}room=code;error.textContent='正在連線…';$('join').disabled=$('create').disabled=$('practice').disabled=true;const protocol=location.protocol==='https:'?'wss:':'ws:';let ws;try{ws=new WebSocket(protocol+'//'+location.host+'/api/room/'+code);}catch{exit('無法建立連線');return;}socket=ws;
+function practice(withEvent=false){trial=withEvent;mode='practice';myId='me';local=createGame($('map').value);const selected=$('role').value,c=characterFor(selected);addPlayer(local,myId,$('name').value,c.role,false,selected);const teams={cat:2,mouse:4,neutral:2};for(const [role,total] of Object.entries(teams)){const choices=Object.entries(PLAYABLE_CHARACTERS).filter(([id,q])=>q.role===role&&id!==selected);const count=total-(role===c.role?1:0);for(let i=0;i<count;i++){const [id,q]=choices[i%choices.length];addPlayer(local,'bot-'+id,q.name,role,true,id);}}startGame(local,myId);
+ if(trial)startTrial();
+ state=snapshot(local);begin();renderHud();
+}
+function startTrial(){
+ const spec=SPECIALS[local.map],me=local.players[0];
+ me.x=-1.88;me.z=spec.centers[0][1]+3.19;me.angle=.42;
+ activateEvent(local,spec.kind);chooseView(3);
+}
+$('practice').addEventListener('click',()=>practice());
+$('tryEvent').addEventListener('click',()=>practice(true));
+$('replayEvent').addEventListener('click',()=>practice(true));
+const tour=$('tour'),tabs=$('stages');
+for(const id of Object.keys(SPECIALS)){
+ const button=document.createElement('button');button.textContent=worldFor(id).name;button.dataset.map=id;
+ button.addEventListener('click',()=>showTour(id));tabs.append(button);
+}
+function showTour(id){
+ touring=true;menu.hidden=true;tour.hidden=false;document.body.classList.add('touring');
+ const spec=SPECIALS[id];$('map').value=id;refreshPreview();
+ for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.map===id));
+ const n=Object.keys(SPECIALS).indexOf(id)+1;
+ tour.style.setProperty('--glow',spec.color);
+ $('stageName').textContent='0'+n+'  /  04　'+worldFor(id).name;
+ $('stageTitle').textContent=spec.title;
+ $('stageRule').textContent=spec.description;
+}
+function closeTour(){
+ touring=false;tour.hidden=true;document.body.classList.remove('touring');
+}
+$('showEvents').addEventListener('click',()=>showTour($('map').value));
+$('lobby').addEventListener('click',()=>{closeTour();menu.hidden=false;});
+window.addEventListener('keydown',e=>{
+ if(!touring)return;
+ const ids=Object.keys(SPECIALS),i=ids.indexOf(preview.map);
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();showTour(ids[(i+(e.key==='ArrowLeft'?3:1))%4]);}
+ if(e.key==='Escape')$('lobby').click();
+});
+if(!invited)showTour('kitchen');
+function online(code){if(offline)return;if(!/^[A-Z0-9]{6,8}$/.test(code)){error.textContent='請輸入 6–8 位英文字母或數字。';return;}room=code;error.textContent='正在連線…';$('join').disabled=$('create').disabled=$('practice').disabled=true;const protocol=location.protocol==='https:'?'wss:':'ws:';let ws;try{ws=new WebSocket(protocol+'//'+location.host+'/api/room/'+code);}catch{exit('無法建立連線');return;}socket=ws;
  let timeout=setTimeout(()=>{if(socket===ws&&!myId)exit('連線逾時。請確認 Worker 已啟動。');},12000);
  ws.addEventListener('open',()=>{if(socket!==ws)return;const character=$('role').value;ws.send(JSON.stringify({type:'join',name:$('name').value,character,role:characterFor(character).role,map:$('map').value}));});
  ws.addEventListener('message',event=>{if(socket!==ws)return;let msg;try{msg=JSON.parse(event.data);}catch{return;}if(msg.type==='welcome'){clearTimeout(timeout);mode='online';myId=msg.id;begin();}else if(msg.type==='state'){state=msg.state;notice='';renderHud();}else if(msg.type==='error'){notice=msg.message;error.textContent=msg.message;if(state)renderHud();}});
@@ -69,6 +129,10 @@ $('joinForm').addEventListener('submit',e=>{e.preventDefault();online($('code').
 $('leave').addEventListener('click',()=>exit());$('startMatch').addEventListener('click',()=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'start'}));});
 $('roomMap').addEventListener('change',()=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'map',map:$('roomMap').value}));});
 $('invite').addEventListener('click',async()=>{let u=new URL(location.href);u.searchParams.set('room',room);try{await navigator.clipboard.writeText(u.href);notice='已複製邀請連結！';}catch{notice='房間代碼：'+room;}renderHud();});
-$('again').addEventListener('click',()=>{if(mode==='practice'&&local){startGame(local,myId);state=snapshot(local);begin();renderHud();}else if(mode==='online'&&state.host===myId&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'start'}));else exit();});
-function animate(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(mode==='practice'&&local){setInput(local.players.find(p=>p.id===myId),input());stepGame(local,dt);state=snapshot(local);if(now-lastHud>80){renderHud();lastHud=now;}}else if(mode==='online'&&state?.phase==='playing'&&socket?.readyState===WebSocket.OPEN&&now-lastSent>60){socket.send(JSON.stringify({type:'input',...input()}));lastSent=now;}scene.draw(mode==='menu'?preview:state,myId,dt,mode==='menu');requestAnimationFrame(animate);}
+$('again').addEventListener('click',()=>{if(mode==='practice'&&local){startGame(local,myId);if(trial)startTrial();state=snapshot(local);begin();renderHud();}else if(mode==='online'&&state.host===myId&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'start'}));else exit();});
+function animate(now){const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;if(mode==='practice'&&local){setInput(local.players.find(p=>p.id===myId),input());stepGame(local,dt);state=snapshot(local);if(now-lastHud>80){renderHud();lastHud=now;}}else if(mode==='online'&&state?.phase==='playing'&&socket?.readyState===WebSocket.OPEN&&now-lastSent>60){socket.send(JSON.stringify({type:'input',...input()}));lastSent=now;}if(mode==='menu'&&preview.event){
+ preview.event.remaining-=dt;
+ if(preview.event.remaining<.6)preview.event.remaining=preview.event.duration;
+}
+scene.draw(mode==='menu'?preview:state,myId,dt,mode==='menu');requestAnimationFrame(animate);}
 requestAnimationFrame(animate);

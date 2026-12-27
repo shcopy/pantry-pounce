@@ -4,7 +4,7 @@ import {Miniflare} from 'miniflare';
 import {readFileSync} from 'node:fs';
 import {VERSION} from '../src/version.js';
 
-const files=['worker/index.js','src/game.js','src/worlds.js','src/characters.js','src/version.js'];
+const files=['worker/index.js','src/game.js','src/specials.js','src/worlds.js','src/characters.js','src/version.js'];
 const name='pantry-smoke';
 function simulator(){
  return new Miniflare({host:'127.0.0.1',port:0,telemetry:{enabled:false},workers:[{config:{

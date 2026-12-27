@@ -70,3 +70,69 @@
 @keyframes event-pop{from{transform:scale(.91);opacity:.55}to{transform:scale(1);opacity:1}}
 .event-pill.active{animation:event-pop .25s ease-out}
 @media(prefers-reduced-motion:reduce){.event-pill.active{animation:none}}
+
+/* Event gallery shares the live renderer and input modes with the match. */
+#tour{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(18px,3.4vw,54px);background:linear-gradient(#140e239e,transparent 18%,transparent 65%,#180f29c9);pointer-events:none;isolation:isolate}
+#tour button{color:white;background:none;box-shadow:none;pointer-events:auto;font-weight:800;font-size:14px;border:0;white-space:nowrap;line-height:1.45}
+#tour header,#tour footer{display:flex;justify-content:space-between;align-items:center;gap:14px}
+#tour header{align-items:center}
+#tour footer{align-items:end;gap:20px}
+#tour .brand{text-shadow:0 2px 12px #1c122e80}
+#tour .brand span{background:var(--glow);text-shadow:none}
+#tour #lobby{background:#190e2acf;border:1px solid #ffffff4d;border-radius:24px;padding:10px 18px}
+#stages{display:flex;padding:5px;gap:2px;background:#1a102ad9;box-shadow:0 4px 22px #160c3038;border-radius:30px;border:1px solid #ffffff36;backdrop-filter:blur(12px)}
+#stages button{border-radius:24px;padding:8px 16px;color:#e8e1f3}
+#stages button[aria-pressed=true]{color:#27152e;background:var(--glow)}
+#tour p{font-size:14px;font-weight:850;color:var(--glow);letter-spacing:.12em;margin:0 0 4px}
+#tour h1{font-size:clamp(28px,3.7vw,66px);letter-spacing:.015em;line-height:1.24;text-shadow:0 2px 18px #20123760}
+#stageRule{font-size:clamp(13px,1.1vw,18px);font-weight:650;color:#fffaf7;margin-top:8px;text-shadow:0 1px 6px #150a20}
+#tour #tryEvent{display:flex;align-items:center;justify-content:center;gap:24px;background:var(--glow);color:#29162e;padding:15px 27px;font-size:18px;border-radius:30px;box-shadow:0 5px 0 #190c2645}
+#tryEvent span{font-size:13px;color:inherit}
+.touring .audio-controls{display:none}
+#showEvents{width:100%;margin-top:14px;padding:9px 14px;background:#e6bbff;box-shadow:none;font-size:14px}
+#replayEvent{background:#d6b5fe;padding:8px;font-size:12px;white-space:nowrap}
+@media(max-width:960px){
+ #tour .brand{font-size:0;gap:0}
+ #tour .brand span{font-size:14px}
+ #tour{padding:20px}
+ #stages button{padding:8px 12px;font-size:13px}
+}
+@media(max-width:665px){
+ #tour{padding:max(12px,env(safe-area-inset-top)) 12px max(22px,env(safe-area-inset-bottom));background:linear-gradient(#160f27ca,transparent 25%,transparent 58%,#170d27de)}
+ #tour header{display:grid;grid-template-columns:auto auto;gap:12px}
+ #tour .brand{font-size:12px;gap:8px}
+ #tour #lobby{font-size:12px;padding:7px 11px;justify-self:end}
+ #stages{grid-column:1/-1;grid-row:2;justify-content:space-between;padding:4px;gap:0}
+ #stages button{flex:1;font-size:clamp(10px,3vw,13px);padding:9px 3px}
+ #tour footer{flex-direction:column;align-items:start;gap:12px;padding:0 5px}
+ #tour #tryEvent{width:100%;font-size:16px;padding:12px 14px;gap:14px}
+ #tour p{font-size:12px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #tour{padding:10px 15px}
+ #tour header,#tour footer{display:flex;flex-direction:row}
+ #tour footer{align-items:end}
+ #tour .brand{font-size:0;gap:0}
+ #tour #lobby,#tour #stages button{font-size:11px;padding:6px 9px}
+ #tour #tryEvent{width:auto;font-size:14px;padding:10px 18px;gap:12px}
+ #tour h1{font-size:25px}
+ #tour p,#stageRule{font-size:11px;margin:0}
+ .in-round:has(#replayEvent:not([hidden])) .notice,.in-round:has(#replayEvent:not([hidden])) #skill{display:none}
+}
+/* In a close-up the action needs more room around the player's feet. */
+.in-round:has(#replayEvent:not([hidden])) .notice{display:none}
+.in-round:has(#replayEvent:not([hidden])) .hud-left{max-width:160px}
+.in-round:has(#replayEvent:not([hidden])) .roster-toggle{display:block;background:#51435f;color:white;font-size:11px;box-shadow:none;padding:5px 9px}
+.in-round:not(.show-roster):has(#replayEvent:not([hidden])) .players{display:none}
+@media(pointer:coarse),(max-width:760px),(max-height:520px){
+ .in-round:has(#replayEvent:not([hidden])) #mode,.in-round:has(#replayEvent:not([hidden])) .minimap-caption,.in-round:has(#replayEvent:not([hidden])) #skill{display:none}
+ .in-round:has(#replayEvent:not([hidden])) .hud-left{max-width:138px}
+ .in-round:has(#replayEvent:not([hidden])) .hud-left .actions{margin-top:6px;gap:5px}
+ .in-round:has(#replayEvent:not([hidden])) .hud-left button{padding:5px 6px;font-size:11px}
+ .in-round:has(#replayEvent:not([hidden])) #roomInfo{margin-bottom:6px}
+ .in-round:has(#replayEvent:not([hidden])) .hud-bottom{bottom:18px;max-width:calc(100vw - 276px)}
+ .in-round:has(#replayEvent:not([hidden])) .item-pill{display:none}
+}
+@media(max-width:650px) and (orientation:portrait){
+ .in-round:has(#replayEvent:not([hidden])) .hud-bottom{bottom:calc(152px + env(safe-area-inset-bottom,0px));max-width:90vw}
+}
