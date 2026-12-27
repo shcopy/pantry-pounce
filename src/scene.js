@@ -159,8 +159,11 @@ export function buildRoom(w){
     for(let b of [-1,1])soft(room,w-.78,.13,.13,M.woodDark,x,.30,z+b*(d/2-.39),.04);
    }
   }
-  else if(type==='tree'){cyl(room,.28,h*.76,M.wood,x,h*.38,z,.46);ball(room,w*.42,M.leaf,x,h-.55,z,.94,.88,.94);
-   for(const [dx,dz,sy] of [[-.44,.12,.95],[.47,.10,1.0],[0,-.42,1.08]])ball(room,w*.26,M.grass,x+dx,h-.60,z+dz,.95,sy,.92);
+  else if(type==='tree'){
+   // The detailed variant adds a second crown above the shared trunk.
+   const crown=improved?2.25:h-1.11;
+   cyl(room,.28,crown,M.wood,x,crown/2,z,.46);ball(room,w*.42,M.leaf,x,crown,z,.94,.88,.94);
+   for(const [dx,dz,sy] of [[-.44,.12,.95],[.47,.10,1.0],[0,-.42,1.08]])ball(room,w*.26,M.grass,x+dx,crown-.05,z+dz,.95,sy,.92);
   }
   else if(type==='barrel'){
    const radius=Math.min(w,d)*.46,barrelMaterial=theme==='alley'?M.metal:M.wood;
@@ -268,17 +271,24 @@ export function makeScene(container){
     const shift=new T.Vector3(p.x*(.65+.35*pull),yLift,cz);
     dest.copy(start.add(shift));destAim.copy(focus.add(shift));
     dest.y+=pull*3.2;destAim.y=Math.max(.6,destAim.y-pull*1.3-.48);
-    // Look over the produce and oven when crossing the narrow aisle behind them.
-    const world=worldFor(state.map);
-    if(world.rearCounter){
-     const gap=p.z-rearFaceZ(world);
-     const tilt=1-T.MathUtils.smoothstep(gap,1.7,4.5);
-     const rise=dest.y-destAim.y,run=dest.z-destAim.z;
-     const distance=Math.hypot(rise,run),angle=Math.atan2(rise,run);
-     const pitch=T.MathUtils.lerp(angle,Math.max(angle,1.04),tilt);
-     dest.y=destAim.y+distance*Math.sin(pitch);
-     dest.z=destAim.z+distance*Math.cos(pitch);
+    // Lift the close camera over the rear aisle and nearby tall foreground props.
+    // Keep the distance to the aim point constant so the player stays the same size.
+    const world=worldFor(state.map),gap=p.z-rearFaceZ(world);
+    const rise=dest.y-destAim.y,run=dest.z-destAim.z;
+    const distance=Math.hypot(rise,run),angle=Math.atan2(rise,run);
+    let pitch=T.MathUtils.lerp(Math.max(angle,1.04),angle,T.MathUtils.smoothstep(gap,1.7,4.5));
+    for(const o of world.obstacles){
+     const ahead=o.z-o.d/2-p.z,side=Math.abs(p.x-o.x)-o.w/2;
+     if(ahead<0||ahead>9||side>1.5)continue;
+     const extra=world.theme==='den'&&o.type==='crate'?1.6:0;
+     const top=o.h+extra-p.y;
+     if(o.h+extra<2.4||top<=0)continue;
+     const weight=(1-T.MathUtils.smoothstep(side,0,1.5))*(1-T.MathUtils.smoothstep(ahead,6,9));
+     const clear=Math.min(1.42,Math.atan2(top+.25,ahead));
+     pitch=Math.max(pitch,T.MathUtils.lerp(angle,clear,weight));
     }
+    dest.y=destAim.y+distance*Math.sin(pitch);
+    dest.z=destAim.z+distance*Math.cos(pitch);
    }
   }
   if(state){const snap=view!==previousView||state.map!==previousMap||id!==previousPlayer||aim.distanceTo(destAim)>16;const ease=snap?1:1-Math.exp(-Math.max(0,dt)*9);camera.position.lerp(dest,ease);aim.lerp(destAim,ease);camera.lookAt(aim);previousView=view;previousMap=state.map;previousPlayer=id;}

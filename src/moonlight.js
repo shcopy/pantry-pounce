@@ -152,8 +152,8 @@ function web(g,x,y,z,sz,rot){
   }
  }
 }
-function telescope(g,fx){
- const base=group(g,-5.26,1.43,6.51);
+function telescope(g,z){
+ const base=group(g,-5.26,1.43,z);
  for(const angle of [0,2.1,4.2]){
   const t=group(base);t.rotation.y=angle;
   block(t,0x9c583b,0,.708,.352,.123,1.61,.121,.022).rotation.x=-.451;
@@ -197,11 +197,11 @@ function barrel(g,x,z,scale){
  for(const h of [.15,.38,1.35,1.65])cylinder(a,0x505365,0,h,0,.76,.124,.76,16);
 }
 export function moonRoom(room,w){
- const z=-w.halfZ-.5,p=group(room,0,0,z),g=group(p),fx=group(p),trims=group(p);
+ const depth=2.24,z=-w.halfZ-depth,p=group(room,0,0,z),g=group(p),fx=group(p),trims=group(p);
  const random=rand(46);
  const tex=boards(),sideGlass=windowTexture(true),centreGlass=windowTexture(false);
- const floor=part(room,new T.PlaneGeometry(w.halfX*2,w.halfZ*2),new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.052,roughness:.48,metalness:.07}),0,.001,0);
- floor.rotation.x=-PI/2;floor.receiveShadow=true;
+ const floor=part(room,new T.PlaneGeometry(w.halfX*2,w.halfZ*2+depth),new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.052,roughness:.48,metalness:.07}),0,.001,0);
+ floor.position.z=-depth/2;floor.rotation.x=-PI/2;floor.receiveShadow=true;
  block(g,0x0c1225,0,6,-.87,55,13,1.04);
  for(let i=-26;i<=26;i++){
   block(g,[0x283039,0x232537,0x222438,0x2a2637][i*i%4],i,5.73,-.246,.986,12,.177,.028);
@@ -232,7 +232,7 @@ export function moonRoom(room,w){
   sconce(trims,fx,p,4.65*sign,3.26,1.179);
   block(g,0x8c543f,sign*4.65,4.216,.68,.15,.126,1.17);
   web(g,sign*4.27,7.23,1.54,3.69,sign>0?-PI/2:0);
-  web(g,sign*8.14,3.23,2.52,2.11,sign>0?-PI/2:0);
+  web(g,sign*8.14,3.23,2.17,2.11,sign>0?-PI/2:0);
   barrel(g,3.56*sign,1.31,.76);
   barrel(g,6.61*sign,1.29,1.19);
   for(const [x,r] of [[3.56,.88],[6.61,1.27]]) pool(p,0x090b1b,sign*x,.023,1.33,r*1.45,r*1.25,.81);
@@ -247,7 +247,8 @@ export function moonRoom(room,w){
   oval(fx,0xffb83a,-3.27+s*.05,4.03,1.406,.028);
  }
  // Put finely detailed silhouettes on existing side platforms, leaving travel lanes free.
- telescope(trims,fx);
+ const platformZ=-14.6-z;
+ telescope(trims,platformZ+.61);
  for(const o of w.obstacles)if(o.type==='crate'||o.type==='shelf'){
   const d=Math.sign(o.x),oz=o.z-z;
   for(let j=0;j<5;j++)journal(g,o.x+d*.32,o.h+.251*j,oz,j);
@@ -259,14 +260,14 @@ export function moonRoom(room,w){
   }
   pool(p,0x130d21,o.x,.033,oz,4,2.76,.73);
  }
- for(let j=0;j<6;j++)journal(g,5.82,1.39+.252*j,5.46,j+1);
- web(g,-5.64,2.67,6.38,1.49,.15);
+ for(let j=0;j<6;j++)journal(g,5.82,1.39+.252*j,platformZ-.44,j+1);
+ web(g,-5.64,2.67,platformZ+.48,1.49,.15);
  for(const s of [-1,1]){
-  const sh=pool(p,0x04061f,s*6.7,.048,6.03,3.35,2.43,.82);
+  const sh=pool(p,0x04061f,s*6.7,.048,platformZ+.13,3.35,2.43,.82);
   sh.renderOrder=1;
  }
  // Teal rim and amber bounce from inside the box light the two characters.
- lamp(p,0xffb865,0,2.44,7.62,5.45,4.65);
+ lamp(p,0xffb865,0,2.44,platformZ+1.72,5.45,4.65);
 
  for(let j=0;j<70;j++){
   const x=(random()-.5)*17,y=.041,zz=2+random()*8.1;
@@ -278,9 +279,9 @@ export function moonRoom(room,w){
   pool(p,0xe3652f,4.96*s,.051,3.92,3.95,4.65,.24,true);
  }
  lamp(p,0x53faeb,0,4.33,3.16,50,10.2);
- pool(p,0x2ac6bc,0,.016,5.16,4.05,4.03,.33,true);
+ pool(p,0x2ac6bc,0,.016,platformZ-.74,4.05,4.03,.33,true);
  // Shadow of the mullions projected onto the wood in front of the window.
- const inlay=group(p);
+ const inlay=group(p,0,0,depth-.5);
  for(let j=0;j<12;j++){
   const t=group(inlay,0,.012,5.51);t.rotation.y=j*TAU/12;
   block(t,0x17414b,0,0,2.094,.089,.001,2.81);

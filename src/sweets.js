@@ -6,9 +6,12 @@ const candy=[0xff1660,0x24beff,0xffcf11,0x39ed9d,0xa05bff,0xff753d,0xffffff];
 function piping(g,c,points,r,n=64){
  return solid(g,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(x=>new T.Vector3(...x))),n,r,6),c);
 }
-function donut(parent,x,z,r,vertical,i){
+function donut(parent,x,z,r,vertical,i,platform){
  const g=group(parent,x,vertical?.18:.438,z);g.scale.setScalar(r);
- if(!vertical)g.rotation.x=-PI/2;
+ if(platform){
+  g.rotation.x=-PI/2;g.position.y=platform.h/2;
+  g.scale.set(platform.w/2.8,platform.d/2.8,platform.h/.8);
+ }
  solid(g,new T.TorusGeometry(1,.378,16,48),0xf29848);
  const icing=vertical?syrup:i%2?0xff3495:0xfff7e1;
  // Wavy edges follow the curvature of the pastry and drip down the outside.
@@ -110,7 +113,7 @@ export function confectionery(room,w){
  track(p,w);
  block(hills,0xd04ab4,0,-.255,z-6.28,72,.491,12.56);
  // A caramel wafer and spun sugar fill the doughnut at the edge of the arena.
- const gate=group(pastries,0,.14,z-1.63);
+ const gate=group(pastries,0,.14,z-2.34);
  oval(gate,0x601d57,0,0,0,2.65,2.65,.35);
  for(let i=0;i<3;i++)ring(gate,i%2?0xff709c:cream,0,0,.392,1.834-.345*i,.077,false);
  star(gate,0xffcd15,0,.63,.522,.574);
@@ -121,38 +124,38 @@ export function confectionery(room,w){
    oval(hills,[0xaf159f,0xd925ae,0xe840cb,0xfc68d2][i],x,y,z-11.29+i*.664,6.618,h,5.7);
   }
   if(j!==0){
-   cone(pastries,j*5.074,z-1.253,1.101+r()*.79);
-   if(j%2)cupcake(pastries,j*5.076+1.86,z-1.36,.853+r()*.416,j+8);
+   cone(pastries,j*5.074,z-2.55,1.101+r()*.79);
+   if(j%2)cupcake(pastries,j*5.076+1.86,z-1.69,.853+r()*.416,j+8);
   }
  }
  for(const s of [-1,1]){
   for(let j=-4;j<=4;j++){
-   oval(hills,j%2?0xe646ba:0xaa0a8b,s*(w.halfX+4.72),.08,j*5.2,5.15,6+3*r(),6.437);
-   if(j%2)mint(pastries,(w.halfX+.17)*s,j*4.2,1.21,candy[j+4]);
+   oval(hills,j%2?0xe646ba:0xaa0a8b,s*(w.halfX+5.25),.08,j*5.2,5.15,6+3*r(),6.437);
+   if(j%2)mint(pastries,(w.halfX+1.27)*s,j*4.2,1.21,candy[j+4]);
   }
   for(let i=0;i<4;i++){
    const x=s*(4.07+i*1.114);
-   mint(pastries,x,z+.54+i*1.183,.78+i*.163,candy[(i+1+s)%7]);
+   mint(pastries,x,z-.45-(3-i)*.41,.78+i*.163,candy[(i+1+s)%7]);
   }
   for(let i=0;i<50;i++){
    const x=s*(4.73+r()*23.1),zz=z+1.386+33.218*r();
    for(let j=0;j<6;j++)block(street,candy[j],x+r()*1.228,.025,zz+r()*1.396,.21,.05,.075).rotation.y=TAU*r();
   }
  }
- donut(pastries,0,z-.92,3.37,true,1);
+ donut(pastries,0,z-1.63,3.37,true,1);
  for(const [i,o] of w.obstacles.entries()){
   if(o.type==='dumpster'||o.type==='bench')cupcake(pastries,o.x,o.z,Math.min(o.d*.376,1.54),i+2);
   else if(o.type==='barrel')cone(pastries,o.x,o.z,1.026);
-  else donut(pastries,o.x,o.z,1.244,false,i);
+  else donut(pastries,o.x,o.z,1,false,i,o);
   pool(p,0x612043,o.x+.234,.048,o.z-.237,o.w*.769,o.d*.789,.64);
  }
  for(const s of [-1,1]){
-  // Wafer signposts on the far side of the rail, away from the player silhouettes.
-  const q=group(street,4.24*s,0,-7.836);
+  // Place the signposts beside the finish gate, outside the playable lane.
+  const q=group(street,4.24*s,0,z-.21);
   cylinder(q,caramel,0,.68,0,.061,1.277);
   block(q,syrup,0,1.324,0,1.095,.843,.138,.055);
   for(const a of [-1,1])block(q,0x22fbe3,0,1.32+a*.116,.093,.444,.146,.098,.027).rotation.z=a*s*.583;
-  halo(p,0x23eaff,s*4.239,1.332,-7.701,.73,.285);
+  halo(p,0x23eaff,s*4.239,1.332,z-.075,.73,.285);
  }
  finish(hills,0,.877).castShadow=false;finish(pastries,.015,.308);finish(street,.106,.233);
  const spark=group(p);

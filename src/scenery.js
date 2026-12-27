@@ -148,21 +148,21 @@ function border(g,x,z,w,d,seed){
  for(let j=0;j<7;j++)low(side,0x97baff,.64*Math.sin(j*2.4),1.24+.24*Math.sin(j),-.31+.67*Math.cos(j*2.4),.227);
 }
 function garden(p,w){
- const rng=random(247),g=group(p),z=-w.halfZ;
+ const rng=random(247),g=group(p),z=-w.halfZ-.96;
  const bed=group(p);
  border(bed,0,0,4.5,3.1,8923);bake(bed);
- const placeBed=(x,y,sz=1)=>{
-  const a=bed.clone();a.position.set(x,0,y);a.scale.set(sz,1,sz);p.add(a);
-  pool(p,0x263612,x,.035,y,3.86*sz,2.47*sz,.67);
+ const placeBed=({x,z,w,d})=>{
+  const a=bed.clone();a.position.set(x,0,z);a.scale.set(w/5.27,1,d/3.91);p.add(a);
+  pool(p,0x263612,x,.035,z,w*.8,d*.78,.67);
  };
- for(const o of w.obstacles)if(o.type==='planter')placeBed(o.x,o.z,o.w/4.5);
+ for(const o of w.obstacles)if(o.type==='planter')placeBed(o);
  for(const s of [-1,1]){
 
-  for(let i=-3;i<=3;i++)block(g,0x89b830,s*(w.halfX+.74),.86,i*7.1,1.49,1.91,7.3,.38);
+  for(let i=-3;i<=3;i++)block(g,0x89b830,s*(w.halfX+.8),.86,i*7.1,1.49,1.91,7.3,.38);
   for(const dx of [5.6,13.4,23.4]){
    const x=s*dx;
    cylinder(g,0x814a35,x,2.28,z-.67,.159,4.56,.44,9);
-   for(let j=0;j<7;j++)low(g,j%2?0x51933f:0x82b73a,x+Math.sin(j*2.4)*1.26,4.6+.7*Math.cos(j*3),z-.73+1.12*Math.cos(j*2.4),1.98,1.81,1.95);
+   for(let j=0;j<7;j++)low(g,j%2?0x51933f:0x82b73a,x+Math.sin(j*2.4)*1.26,4.6+.7*Math.cos(j*3),z-2.21+1.12*Math.cos(j*2.4),1.98,1.81,1.95);
   }
  }
  bed.removeFromParent();
@@ -193,7 +193,8 @@ function cobweb(g,x,y,z,r){
  }
 }
 function attic(p,w){
- const z=-w.halfZ-.5,g=group(p,0,0,z),fx=group(p,0,0,z),aura=group(p,0,0,z);
+ const z=-w.halfZ-1.82,g=group(p,0,0,z),fx=group(p,0,0,z),aura=group(p,0,0,z);
+ block(g,0x422f3b,0,-.12,.92,w.halfX*2,.235,1.86);
  block(g,0x191b35,0,6,-.67,w.halfX*2+2,14,1);
  for(let j=-18;j<=18;j++)block(g,j%2?0x31334a:0x272438,j*1.56,5.9,-.173,1.53,12,.21);
  for(let j=-2;j<=2;j++){
@@ -284,9 +285,12 @@ function icepeak(g,x,z,s){
   block(v,0xf6994b,0,1.46,.78,.064,3.12,.067).rotation.x=-.287;
  }
 }
-function donut(g,x,z,r,vertical){
+function donut(g,x,z,r,vertical,platform){
  const a=group(g,x,vertical?.13:.4,z);a.scale.setScalar(r);
- if(!vertical)a.rotation.x=-PI/2;
+ if(platform){
+  a.rotation.x=-PI/2;a.position.y=platform.h*.455;
+  a.scale.set(platform.w/2.76,platform.d/2.76,platform.h/.825);
+ }
  ring(a,0xf7933e,0,0,0,1,.376,false);
  const c=vertical?0x692333:0xff65ae;
  ring(a,c,0,0,.11,1,.339,false);
@@ -301,17 +305,17 @@ function sugarHills(p,w){
  for(let j=-7;j<=7;j++){
   const x=j*4.86;
   oval(g,j%2?0xc738ab:0xc21b9d,x,.08,z-5.86,6.31,5+r()*7,5.8);
-  if(j!==0)icepeak(g,x,z-1.12,.92+r()*1.07);
-  if(j%2)cupcake(g,x+1.43,z-.94,1+r(),j+8);
+  if(j!==0)icepeak(g,x,z-2.55,.92+r()*1.07);
+  if(j%2)cupcake(g,x+1.43,z-2.69,1+r(),j+8);
  }
- donut(g,0,z-.8,3.38,true);
+ donut(g,0,z-1.7,3.38,true);
  for(let s of [-1,1]){
   for(let j=-4;j<=4;j++){
-   oval(g,j%2?0xe150c4:0xc931b8,s*(w.halfX+5),0,j*5.7,5.5,6+4*r(),6);
-   icepeak(g,(w.halfX+.36)*s,j*4.5,.74+r());
+   oval(g,j%2?0xe150c4:0xc931b8,s*(w.halfX+5.62),0,j*5.7,5.5,6+4*r(),6);
+   icepeak(g,(w.halfX+2.23)*s,j*4.5,.74+r());
   }
   for(let j=0;j<4;j++){
-   const x=s*(4.8+j*.47),zz=z+.61+j*1.71;
+   const x=s*(4.8+j*.47),zz=z-.55-(3-j)*.41;
    cylinder(g,sweet[j],x,1.91,zz,.144,3.87);
    for(let i=0;i<7;i++)cylinder(g,cream,x,.315+i*.49,zz,.155,.226).rotation.z=.21;
    oval(g,sweet[j],x,3.9,zz,.41);
@@ -332,9 +336,9 @@ function sugarHills(p,w){
   }
  }
  for(const [i,o] of w.obstacles.entries()){
-  if(o.type==='dumpster'||o.type==='bench')cupcake(g,o.x,o.z,Math.min(o.d*.391,1.48),i);
-  else if(o.type==='barrel')icepeak(g,o.x,o.z,.825);
-  else donut(g,o.x,o.z,1.21,false);
+  if(o.type==='dumpster'||o.type==='bench')cupcake(g,o.x,o.z,o.d*.375,i);
+  else if(o.type==='barrel')icepeak(g,o.x,o.z,1);
+  else donut(g,o.x,o.z,1,false,o);
  }
  bake(g);bake(side);
 }

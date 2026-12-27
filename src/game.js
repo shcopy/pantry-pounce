@@ -26,7 +26,7 @@ function initialFood(w){
  for(const [i,sx,sz] of [[0,-1,-1],[1,1,-1],[2,-1,1],[3,1,1]]){
   const f=food.filter(q=>q.y===0&&q.x*sx>0&&q.z*sz>0).sort((a,b)=>Math.hypot(a.x-sx*w.halfX*.45,a.z-sz*w.halfZ*.45)-Math.hypot(b.x-sx*w.halfX*.45,b.z-sz*w.halfZ*.45))[0];
   if(!f)continue;
-  for(const [dx,dz] of [[1.65,0],[-1.65,0],[0,1.65],[0,-1.65]]){if(!blocked(w,f.x+dx,f.z+dz,.96,0)&&!food.some(q=>distance(q,{x:f.x+dx,z:f.z+dz})<1.2)){food.push({id:200+i,kind:'box',x:f.x+dx,z:f.z+dz,y:0,active:true,respawn:0});break;}}
+  for(const [dx,dz] of [[1.65,0],[-1.65,0],[0,1.65],[0,-1.65]]){if(!blocked(w,f.x+dx,f.z+dz,1.1,0)&&!food.some(q=>distance(q,{x:f.x+dx,z:f.z+dz})<1.2)){food.push({id:200+i,kind:'box',x:f.x+dx,z:f.z+dz,y:0,active:true,respawn:0});break;}}
  }
  return food;
 }
@@ -46,10 +46,15 @@ export function startGame(g,id){
  g.players.forEach((p,i)=>{[p.x,p.z]=spawns(worldFor(g.map))[i];Object.assign(p,{y:0,vy:0,grounded:true,score:0,stun:0,dash:0,dashLeft:0,skillCooldown:0,powerLeft:0,siteCooldown:0,slip:0,slideX:0,slideZ:0,item:null,itemHeld:false,boost:0,shield:0,slow:0,jumpHeld:false,skillHeld:false,input:{...EMPTY_INPUT}});});return true;
 }
 export function setInput(p,input){if(!p||!input)return;let {x,z}=input;if(!Number.isFinite(x)||!Number.isFinite(z))return;let n=Math.max(1,Math.hypot(x,z));p.input={x:x/n,z:z/n,dash:input.dash===true,jump:input.jump===true,skill:input.skill===true,item:input.item===true};}
-const radius=p=>p.role==='cat'?.62:p.role==='neutral'?.55:.43;
-// Keep animated heads, feet and tails clear when turning against the back counter.
-const counterClearance={mouse:1.16,cat:1.51,neutral:1.57};
-function backStop(w,p){return w.rearCounter?rearFaceZ(w)+counterClearance[p.role]:-Infinity;}
+// Include the snout when approaching a vertical surface.
+const radius=p=>p.role==='cat'?.89:p.role==='neutral'?1.04:.69;
+// Full animated silhouette at any yaw. Interior platforms use a smaller footprint for landing.
+const wallClearance={mouse:1.16,cat:1.51,neutral:1.57};
+function travelBounds(w,p){
+ const margin=wallClearance[p.role];
+ return {maxX:w.halfX-margin,minZ:rearFaceZ(w)+margin,maxZ:w.halfZ-margin};
+}
+const clamp=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
 function blocked(w,x,z,r,y){return Math.abs(x)>w.halfX-r||z<rearFaceZ(w)+r||z>w.halfZ-r||w.obstacles.some(o=>y<o.h-.04&&contains(o,x,z,r));}
 function support(w,p){return Math.max(0,...w.obstacles.filter(o=>contains(o,p.x,p.z,radius(p))&&o.h<=p.y+.06).map(o=>o.h));}
 function distance(a,b){return Math.hypot(a.x-b.x,a.z-b.z);}
@@ -148,11 +153,13 @@ function botInput(g,p){
  const item=p.item==='turbo'?!!t&&distance(p,t)>4:p.item==='bubble'?!!flee:p.item==='banana'?!!threat&&distance(p,threat)<4:p.item==='spring'?!!flee&&p.grounded:false;
  if(!t&&!flee)return{x:0,z:0,skill:!!skill,item};
  const a=flee?Math.atan2(p.z-threat.z,p.x-threat.x):Math.atan2(t.z-p.z,t.x-p.x),r=radius(p),direct={x:Math.cos(a),z:Math.sin(a)};
- const limit=backStop(w,p);
- if(p.z+direct.z*.85>=limit&&blocked(w,p.x+direct.x*.85,p.z+direct.z*.85,r,p.y)&&p.grounded)return{...direct,jump:true,dash:false,skill:!!skill,item};
+ const {maxX,minZ,maxZ}=travelBounds(w,p);
+ const jumpTop=p.y+characterFor(p.character,p.role).jump;
+ const inside=(x,z)=>Math.abs(p.x+x*.85)<=maxX&&p.z+z*.85>=minZ&&p.z+z*.85<=maxZ;
+ if(p.grounded&&inside(direct.x,direct.z)&&w.obstacles.some(o=>o.h>p.y+.04&&o.h<=jumpTop&&contains(o,p.x+direct.x*.85,p.z+direct.z*.85,r)))return{...direct,jump:true,dash:false,skill:!!skill,item};
  for(let i of [0,.6,-.6,1.2,-1.2,1.8,-1.8,2.7,-2.7]){
   let x=Math.cos(a+i),z=Math.sin(a+i);
-  if(p.z+z*.85>=limit&&!blocked(w,p.x+x*.85,p.z+z*.85,r,p.y))return{x,z,dash:!!flee||(t&&distance(p,t)>5),jump:!!t&&t.y>p.y+.5&&distance(p,t)<5,skill:!!skill,item};
+  if(inside(x,z)&&!blocked(w,p.x+x*.85,p.z+z*.85,r,p.y))return{x,z,dash:!!flee||(t&&distance(p,t)>5),jump:!!t&&t.y>p.y+.5&&distance(p,t)<5,skill:!!skill,item};
  }
  return{x:0,z:0,jump:true,skill:!!skill,item};
 }
@@ -175,8 +182,9 @@ export function stepGame(g,dt){
   p.skillCooldown=Math.max(0,p.skillCooldown-dt);p.powerLeft=Math.max(0,p.powerLeft-dt);p.boost=Math.max(0,p.boost-dt);p.shield=Math.max(0,p.shield-dt);p.slow=Math.max(0,p.slow-dt);
   p.siteCooldown=Math.max(0,p.siteCooldown-dt);p.slip=Math.max(0,p.slip-dt);
   // A full-height boundary cannot be cleared by jumping. Also repair stale positions.
-  const minZ=backStop(w,p);
-  p.z=Math.max(p.z,minZ);
+  const {maxX,minZ,maxZ}=travelBounds(w,p);
+  p.x=clamp(p.x,-maxX,maxX);
+  p.z=clamp(p.z,minZ,maxZ);
   if(p.stun>0)continue;
   const spec=characterFor(p.character,p.role),{x,z,dash,jump,skill,item}=p.input;
   if(item&&!p.itemHeld)useItem(g,p);p.itemHeld=item;
@@ -193,10 +201,14 @@ export function stepGame(g,dt){
    p.angle+=dt*11.42;
   }else if(Math.abs(x)+Math.abs(z)>.01)p.angle=Math.atan2(x,z);
   else dx=dz=0;
-  // Resolve each axis separately so pushing diagonally still slides along the counter.
-  const nx=p.x+dx,nz=Math.max(minZ,p.z+dz);
-  if(dx&&!blocked(w,nx,p.z,r,p.y))p.x=nx;
-  if(dz&&!blocked(w,p.x,nz,r,p.y))p.z=nz;
+  // A boosted dash may travel almost two units per tick. Take short steps at
+  // corners and keep the free axis moving when the other meets a wall.
+  const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.4);
+  for(let i=0;i<steps;i++){
+   const nx=clamp(p.x+dx/steps,-maxX,maxX),nz=clamp(p.z+dz/steps,minZ,maxZ);
+   if(dx&&!blocked(w,nx,p.z,r,p.y))p.x=nx;
+   if(dz&&!blocked(w,p.x,nz,r,p.y))p.z=nz;
+  }
   const beforeY=p.y-p.vy*dt;
   if(p.vy<=0){let surface=Math.max(0,...w.obstacles.filter(o=>contains(o,p.x,p.z,r)&&beforeY>=o.h-.06).map(o=>o.h));if(p.y<=surface+.025){p.y=surface;p.vy=0;p.grounded=true;}else if(p.grounded&&p.y>surface+.06)p.grounded=false;}
   affectPlayer(g,p);

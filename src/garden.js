@@ -79,7 +79,7 @@ function butterfly(parent,hue){
  return b;
 }
 export function botanical(room,w){
- const p=group(room),g=group(p),r=random(89),z=-w.halfZ;
+ const p=group(room),g=group(p),r=random(89),z=-w.halfZ-1.03;
  const lawn=texture(768,768,c=>{
   c.fillStyle='#95c336';c.fillRect(0,0,768,768);
   for(let j=0;j<4700;j++){
@@ -92,7 +92,7 @@ export function botanical(room,w){
  const beds=[bed(1),bed(2),bed(3)];let idx=0;
  for(const o of w.obstacles){
   if(o.type==='planter'){
-   const b=beds[idx++%beds.length].clone();p.add(b);b.position.set(o.x,0,o.z);b.scale.set(o.w/4.25,.96+r()*.142,o.d/2.94);
+   const b=beds[idx++%beds.length].clone();p.add(b);b.position.set(o.x,0,o.z);b.scale.set(o.w/4.76,.96+r()*.142,o.d/3.27);
    pool(p,0x143912,o.x+.41,.033,o.z+.224,o.w*.785,o.d*.781,.72);
   }else if(o.type==='tree'){
    for(let j=0;j<14;j++){
@@ -102,17 +102,17 @@ export function botanical(room,w){
   }
  }
  for(const s of [-1,1]){
-  block(g,0x77aa23,s*(w.halfX+.58),.668,0,1.33,1.828,51,.31);
+  block(g,0x77aa23,s*(w.halfX+.74),.668,0,1.33,1.828,51,.31);
   for(const dx of [3.69,8,15.2,22,29]){
    const x=dx*s;
    cylinder(g,0x72492a,x,1.852,z-1.13,.15,3.705,.362,9);
    for(let j=0;j<9;j++){
     const a=j*2.4;
-    low(g,[0x428831,0x6da636,0x82b930][j%3],x+1.176*Math.sin(a),3.976+r()*.849,z-1.503+1.258*Math.cos(a),1.829,1.79,1.78);
+    low(g,[0x428831,0x6da636,0x82b930][j%3],x+1.176*Math.sin(a),3.976+r()*.849,z-2.15+1.258*Math.cos(a),1.829,1.79,1.78);
    }
   }
  }
- block(g,0x99c431,0,-.215,z-15,83,.38,30);
+ block(g,0x99c431,0,-.215,z-14,83,.38,30.2);
  for(let i=-8;i<=8;i++){
   block(g,0x79ab20,i*4,.654,z-.611,4.187,1.434,1.472,.272);
   for(let j=0;j<18;j++)low(g,j%2?0x8cbe29:0x7fb52e,i*4+(r()-.5)*4,1.373,z-.14,.187,.169,.187);

@@ -71,14 +71,16 @@ test('real Worker + Durable Object WebSockets: health, authorization, 8 seats, s
  }finally{for(const c of clients)try{c.ws.close(1000,'test finished');}catch{}await mf.dispose();}
 });
 
-test('both clients see the kitchen backstop during a jumping dash and retreat', {timeout:15000},async()=>{
+for(const [map,edge] of Object.entries({kitchen:-19.2825,yard:-24,den:-20,alley:-18}))
+test('both clients see the '+map+' backstop during a jumping dash and retreat', {timeout:15000},async()=>{
  const mf=simulator(),clients=[];
  try{
-  const a=await connect(mf,'DOORS1','almond');clients.push(a);
-  const b=await connect(mf,'DOORS1','yuzu');clients.push(b);
+  const a=await connect(mf,'DOORS1','almond',map);clients.push(a);
+  const b=await connect(mf,'DOORS1','yuzu',map);clients.push(b);
   a.send({type:'start'});await until(()=>b.state.phase==='playing','start');
   const cat=c=>c.state.players.find(p=>p.id===b.id);
-  const stop=-19.2825+1.51;
+  assert.equal(b.state.map,map);
+  const stop=edge+1.51;
   b.send({type:'input',x:0,z:-1,dash:true,jump:true});
   await until(()=>clients.every(c=>Math.abs(cat(c).z-stop)<1e-6&&cat(c).y>.1),'both see contact');
   await delay(450);
