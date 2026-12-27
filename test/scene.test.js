@@ -41,3 +41,11 @@ test('corner-follow camera keeps player in view across phones, desktops and wide
   assert.ok(Math.abs(hero.x)<.75&&Math.abs(hero.y)<.75,JSON.stringify({aspect,wide,x,z,hero}));
  }
 });
+
+test('fairytale scene uses original nonblack textures and durable shared surface materials',()=>{
+ for(const world of Object.values(WORLDS)){
+  const room=buildRoom(world);let textured=0;
+  room.traverse(o=>{if(o.isMesh&&o.material?.map){const map=o.material.map;assert.ok(map.isDataTexture);assert.equal(map.image.width,128);assert.equal(map.image.height,128);assert.ok(Number.isFinite(o.material.roughness));assert.ok(map.image.data[0]>150);textured++;}});
+  assert.ok(textured>14,world.name);disposeSceneObject(room);
+ }
+});

@@ -3,15 +3,16 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {worldFor} from './worlds.js';
 import {characterFor} from './characters.js';
 import {followFrame} from './camera.js';
-const mat=(c,roughness=.78,metalness=0)=>new T.MeshStandardMaterial({color:c,roughness,metalness});
-const M={wood:mat('#ae7851'),cream:mat('#fff0d3'),mint:mat('#75b9a5'),blue:mat('#607e9e'),dark:mat('#513c51'),cheese:mat('#ffc84d'),hole:mat('#c77c31'),leaf:mat('#78a96d'),brick:mat('#ad695c'),metal:mat('#758493',.48,.28),grass:mat('#8fb16f'),dirt:mat('#c0a17c'),fire:mat('#f4a442'),pink:mat('#e8a1ae'),eye:mat('#332537')};
-const shared=new Set(Object.values(M));
+import {SURFACES} from './surfaces.js';
+const mat=(c,roughness=.78,metalness=0,map=null)=>new T.MeshStandardMaterial({color:c,roughness,metalness,map});
+const M={wood:mat('#bd8654',.76,0,SURFACES.wood),woodDark:mat('#835535',.80,0,SURFACES.wood),woodLight:mat('#e5b77d',.68,0,SURFACES.wood),cream:mat('#fff1d4',.60,0,SURFACES.ceramic),mint:mat('#80c6b2',.67,0,SURFACES.paint),blue:mat('#729ac0',.64,0,SURFACES.paint),dark:mat('#513c51'),cheese:mat('#ffc84d'),hole:mat('#c77c31'),leaf:mat('#78a96d'),brick:mat('#ad695c'),metal:mat('#91a6b2',.40,.28,SURFACES.metal),grass:mat('#8fb16f'),dirt:mat('#c0a17c'),fire:mat('#f4a442'),pink:mat('#e8a1ae'),eye:mat('#332537')};
+const shared=new Set(Object.values(M)),sharedTextures=new Set(Object.values(SURFACES));
 function mesh(geometry,material,parent,x=0,y=0,z=0){let m=new T.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 const box=(p,w,h,d,m,x=0,y=0,z=0)=>mesh(new T.BoxGeometry(w,h,d),m,p,x,y,z);
 const soft=(p,w,h,d,m,x=0,y=0,z=0,r=.10)=>mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(r,w/2,h/2,d/2)),m,p,x,y,z);
 const ball=(p,r,m,x=0,y=0,z=0,sx=1,sy=1,sz=1)=>{let a=mesh(new T.SphereGeometry(r,16,12),m,p,x,y,z);a.scale.set(sx,sy,sz);return a;};
 const cyl=(p,r,h,m,x,y,z,r2=r)=>mesh(new T.CylinderGeometry(r,r2,h,24),m,p,x,y,z);
-export function disposeSceneObject(node){const materials=new Set(),geometry=new Set();node.traverse(o=>{if(o.geometry)geometry.add(o.geometry);if(o.material&&!shared.has(o.material))materials.add(o.material);});geometry.forEach(g=>g.dispose());materials.forEach(m=>{m.map?.dispose();m.dispose();});node.removeFromParent();}
+export function disposeSceneObject(node){const materials=new Set(),geometry=new Set();node.traverse(o=>{if(o.geometry)geometry.add(o.geometry);if(o.material&&!shared.has(o.material))materials.add(o.material);});geometry.forEach(g=>g.dispose());materials.forEach(m=>{if(m.map&&!sharedTextures.has(m.map))m.map.dispose();m.dispose();});node.removeFromParent();}
 export function buildCharacter(id,role){
  const spec=characterFor(id,role),g=new T.Group(),body=new T.Group(),head=new T.Group(),tail=new T.Group();g.add(body);body.add(head,tail);head.position.set(0,1.13,.13);
  const cat=spec.role==='cat',dog=spec.style==='dog',duck=spec.style==='duck',fur=mat(spec.fur),light=mat(spec.light),accent=mat(spec.accent);
@@ -70,15 +71,15 @@ export function animateCharacter(node,p,dist,dt,clock){
 }
 function foodModel(kind){let g=new T.Group();if(kind==='treat'){ball(g,.28,M.leaf,0,.25,0,1,.7,1);ball(g,.20,M.fire,0,.43,0,.9,.58,.9);return g;}let shape=new T.Shape();shape.moveTo(-.38,-.25);shape.lineTo(.38,-.25);shape.lineTo(-.25,.39);shape.closePath();let m=mesh(new T.ExtrudeGeometry(shape,{depth:.24,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:1,steps:1}),M.cheese,g);m.rotation.x=-Math.PI/2;m.position.y=.2;for(let [x,z,r] of [[-.17,.09,.067],[.1,.12,.064],[-.23,-.18,.055]])ball(g,r,M.hole,x,.46,z,1,.22,1);return g;}
 const themes={
- kitchen:{sky:'#b5d8dd',floor:['#e7d9be','#52626d'],wall:'#d9e2dc',trim:'#779f95'},
- yard:{sky:'#b8dfec',floor:['#9abd77','#a5c481'],wall:'#d6b48e',trim:'#7b9b57'},
- alley:{sky:'#49556f',floor:['#717987','#818b96'],wall:'#9a615a',trim:'#594c62'},
- den:{sky:'#615265',floor:['#ab805b','#b98c64'],wall:'#8d6555',trim:'#d6a163'}
+ kitchen:{sky:'#cbe5ea',floor:['#edddbb','#bad8d1'],wall:'#e6e4ce',trim:'#80a99d',surface:'ceramic'},
+ yard:{sky:'#c5e8f0',floor:['#a9c985','#98bd74'],wall:'#e3c5a0',trim:'#7ea05d',surface:'grass'},
+ alley:{sky:'#a5a9c8',floor:['#9699aa','#ada9ba'],wall:'#c88d84',trim:'#77728d',surface:'stone'},
+ den:{sky:'#d5bfb2',floor:['#d4a879','#bd9165'],wall:'#bc9577',trim:'#e7bc83',surface:'wood'}
 };
 export function buildRoom(w){
- const room=new T.Group(),{halfX:x,halfZ:z,theme}=w,t=themes[theme],floor=t.floor.map(color=>mat(color)),wall=mat(t.wall),trim=mat(t.trim);
+ const room=new T.Group(),{halfX:x,halfZ:z,theme}=w,t=themes[theme],floor=t.floor.map(color=>mat(color,.82,0,SURFACES[t.surface])),wall=mat(t.wall,.84,0,SURFACES.paint),trim=mat(t.trim,.76,0,SURFACES.wood);
  // A muted surrounding surface and a solid colored base prevent blank seams around any tile.
- const apron=mat(t.wall,.94,0);box(room,x*2+24,.16,z*2+24,apron,0,-.64,0);
+ const apron=mat(t.wall,.94,0,SURFACES[t.surface]);box(room,x*2+24,.16,z*2+24,apron,0,-.64,0);
  box(room,x*2+2,.4,z*2+2,M.wood,0,-.28,0);
  box(room,x*2,.10,z*2,floor[0],0,-.105,0);
  // Instanced checkerboard or paving, even on the largest map.
@@ -94,17 +95,63 @@ export function buildRoom(w){
   if(theme==='den')for(let a=-x+5;a<x;a+=9){box(room,1.0,1.6,.35,M.wood,a,3.0,-z-.28);ball(room,.4,M.fire,a,3.6,-z-.02,.55,1,.65);}
  }
  for(const o of w.obstacles){let {x,z,w,d,h,type}=o;
-  if(['table','roundtable','bench'].includes(type)){type==='roundtable'?cyl(room,w/2,.22,M.wood,x,h-.11,z):box(room,w,.22,d,M.wood,x,h-.11,z);if(type==='roundtable')cyl(room,.45,h-.22,M.wood,x,(h-.22)/2,z);else for(let a of [-1,1])for(let b of [-1,1])box(room,.25,h-.22,.25,M.wood,x+a*(w/2-.35),(h-.22)/2,z+b*(d/2-.35));}
-  else if(type==='tree'){cyl(room,.44,h*.75,M.wood,x,h*.375,z);ball(room,w*.64,M.leaf,x,h-.45,z,1,1.13,1);}
-  else if(type==='barrel'){cyl(room,Math.min(w,d)*.49,h,M.metal,x,h/2,z);for(let y of [.25,h-.25])cyl(room,Math.min(w,d)*.51,.10,M.dark,x,y,z);}
-  else if(type==='doghouse'){box(room,w,h*.67,d,M.wood,x,h*.335,z);box(room,w*.35,h*.44,.1,M.dark,x,h*.22,z+d/2+.05);const roof=mesh(new T.ConeGeometry(w*.67,h*.43,4),M.brick,room,x,h*.78,z);roof.rotation.y=Math.PI/4;roof.scale.z=d/w;}
+  if(['table','roundtable','bench'].includes(type)){
+   if(type==='roundtable'){
+    const pedestal=cyl(room,.42,h-.26,M.woodDark,x,(h-.26)/2,z,.62);
+    cyl(room,.77,.12,M.woodLight,x,.06,z);cyl(room,.62,.24,M.wood,x,.19,z,.77);
+    cyl(room,w/2,.22,M.woodLight,x,h-.11,z);cyl(room,w/2-.10,.07,M.wood,x,h-.255,z);
+   }else{
+    soft(room,w,.23,d,M.woodLight,x,h-.115,z,.11);
+    soft(room,w-.27,.19,d-.27,M.woodDark,x,h-.28,z,.065);
+    for(let a of [-1,1])for(let b of [-1,1]){
+     const leg=soft(room,.24,h-.22,.24,M.wood,x+a*(w/2-.39),(h-.22)/2,z+b*(d/2-.39),.065);
+     soft(room,.32,.12,.32,M.woodDark,leg.position.x,.06,leg.position.z,.04);
+    }
+    for(let b of [-1,1])soft(room,w-.78,.13,.13,M.woodDark,x,.30,z+b*(d/2-.39),.04);
+   }
+  }
+  else if(type==='tree'){cyl(room,.28,h*.76,M.wood,x,h*.38,z,.46);ball(room,w*.42,M.leaf,x,h-.55,z,.94,.88,.94);
+   for(const [dx,dz,sy] of [[-.44,.12,.95],[.47,.10,1.0],[0,-.42,1.08]])ball(room,w*.26,M.grass,x+dx,h-.60,z+dz,.95,sy,.92);
+  }
+  else if(type==='barrel'){
+   const radius=Math.min(w,d)*.46,barrelMaterial=theme==='alley'?M.metal:M.wood;
+   cyl(room,radius,h-.12,barrelMaterial,x,h/2,z,radius*.94);
+   for(const y of [.20,h*.52,h-.20])cyl(room,radius*1.04,.105,M.metal,x,y,z);
+   cyl(room,radius*.93,.08,theme==='alley'?M.blue:M.woodDark,x,h-.04,z);
+   for(let i=0;i<12;i++){const a=i*Math.PI/6,strip=box(room,.025,h-.36,.045,M.woodDark,x+Math.cos(a)*radius*.99,h/2,z+Math.sin(a)*radius*.99);strip.rotation.y=-a;}
+  }
+  else if(type==='doghouse'){
+   soft(room,w,h*.68,d,M.woodLight,x,h*.34,z,.16);
+   soft(room,w*.36,h*.53,.12,M.woodDark,x,h*.265,z+d/2+.01,.28);
+   soft(room,w*.25,h*.41,.13,M.dark,x,h*.205,z+d/2+.09,.18);
+   const rise=h*.33,run=w*.5,angle=Math.atan2(rise,run),roofW=Math.hypot(run,rise);
+   for(const sign of [-1,1]){const panel=soft(room,roofW,.17,d,M.brick,x+sign*run*.5,h*.83,z,.06);panel.rotation.z=-sign*angle;}
+   soft(room,.10,.14,d,M.woodDark,x,h-.035,z,.05);
+   for(let i=0;i<5;i++)box(room,.13,h*.63,.05,M.wood,x-w*.42+i*w*.21,h*.325,z+d/2+.04);
+  }
   else{const material=type==='crate'?M.wood:type==='planter'?M.dirt:type==='fireplace'?M.brick:type==='fridge'?M.cream:type==='dumpster'?M.metal:M.blue;
    soft(room,w,h-.14,d,material,x,(h-.14)/2,z,.12);soft(room,w+.04,.14,d+.04,type==='planter'?M.grass:type==='crate'?M.wood:M.cream,x,h-.07,z);
-   if(type==='crate'){for(let a of [-1,1])box(room,.19,h,.06,M.cream,x+a*(w/2-.14),h/2,z+d/2+.03);}
+   if(type==='crate'){
+    for(let a of [-1,1])soft(room,.18,h,.08,M.woodLight,x+a*(w/2-.14),h/2,z+d/2+.035,.03);
+    for(let y of [.15,h-.15])soft(room,w,.16,.08,M.woodDark,x,y,z+d/2+.035,.04);
+    const brace=soft(room,Math.hypot(w-.4,h-.3),.14,.085,M.woodLight,x,h*.5,z+d/2+.08,.035);brace.rotation.z=Math.atan2(h-.3,w-.4);
+   }
    else if(type==='fireplace'){box(room,w*.56,h*.58,.08,M.dark,x,h*.29,z+d/2+.05);ball(room,.32,M.fire,x,.35,z+d/2+.12,.9,1.5,.4);}
    else if(type==='planter'){for(let a=-w/2+.45;a<w/2;a+=.9)ball(room,.35,M.leaf,x+a,h-.17,z,1,.65,1);}
-   else if(type==='fridge'){box(room,w*.92,.06,.14,M.dark,x,h*.58,z+d/2+.04);box(room,.12,.55,.16,M.metal,x-w*.29,h*.76,z+d/2+.08);}
-   else for(let i=-1;i<=1;i++){box(room,w/3-.08,h*.65,.08,theme==='alley'?M.dark:M.mint,x+i*w/3,h*.45,z+d/2+.03);box(room,.3,.07,.14,M.cream,x+i*w/3,h*.62,z+d/2+.09);}
+   else if(type==='fridge'){
+    soft(room,w*.94,h*.32,.16,M.cream,x,h*.80,z+d/2+.04,.09);
+    soft(room,w*.94,h*.58,.16,M.cream,x,h*.31,z+d/2+.04,.09);
+    soft(room,.12,h*.20,.17,M.metal,x-w*.29,h*.79,z+d/2+.14,.05);
+    soft(room,.12,h*.25,.17,M.metal,x-w*.29,h*.36,z+d/2+.14,.05);
+    soft(room,.45,.24,.04,M.mint,x+w*.23,h*.83,z+d/2+.13,.045);
+   }
+   else for(let i=-1;i<=1;i++){
+    const px=x+i*w/3;
+    soft(room,w/3-.12,h*.65,.09,theme==='alley'?M.dark:M.mint,px,h*.42,z+d/2+.04,.05);
+    soft(room,w/3-.16,h*.12,.09,theme==='alley'?M.blue:M.woodLight,px,h*.82,z+d/2+.05,.035);
+    soft(room,.37,.085,.17,M.cream,px,h*.60,z+d/2+.12,.04);
+    if(type==='shelf'){soft(room,w/3-.14,.09,.14,M.woodLight,px,h*.18,z+d/2+.08,.03);}
+   }
   }
  }
  // Backdrop details are outside the playable boundary; platforms stay unobstructed.
@@ -125,8 +172,8 @@ export function buildRoom(w){
  return room;
 }
 export function makeScene(container){
- const scene=new T.Scene();const camera=new T.PerspectiveCamera(46,1,.1,220),renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;container.append(renderer.domElement);
- scene.add(new T.HemisphereLight('#fff4df','#615071',2.1));const sun=new T.DirectionalLight('#fff0d0',2.8);sun.position.set(-17,32,18);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-39,right:39,top:39,bottom:-39,far:100});sun.shadow.bias=-.0005;scene.add(sun);
+ const scene=new T.Scene();const camera=new T.PerspectiveCamera(46,1,.1,220),renderer=new T.WebGLRenderer({antialias:true});const mobile=matchMedia('(pointer:coarse)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.3:1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.16;container.append(renderer.domElement);
+ scene.add(new T.HemisphereLight('#fff3df','#c1a4b1',2.45));const sun=new T.DirectionalLight('#ffe4ba',2.4);sun.position.set(-17,32,18);sun.castShadow=true;sun.shadow.mapSize.set(mobile?1024:1536,mobile?1024:1536);sun.shadow.normalBias=.025;Object.assign(sun.shadow.camera,{left:-39,right:39,top:39,bottom:-39,far:100});sun.shadow.bias=-.0005;scene.add(sun);const rim=new T.DirectionalLight('#d5ecff',.75);rim.position.set(18,12,-15);scene.add(rim);
  let room=null,currentMap=null;const characters=new Map(),foods=new Map();
  function label(name,mine){const c=document.createElement('canvas');c.width=384;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle=mine?'#f8ce66':'#281f37dd';ctx.roundRect(0,0,384,80,25);ctx.fill();ctx.fillStyle=mine?'#302238':'#fff5e9';ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(mine?'你 · '+name:name,192,40,350);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,depthWrite:false}));s.scale.set(mine?3.1:2.65,mine?.64:.55,1);s.position.y=2.3;s.renderOrder=mine?30:20;return s;}
  function clear(map){for(const node of map.values())disposeSceneObject(node);map.clear();}
