@@ -1,8 +1,8 @@
-import { createGame,addPlayer,removePlayer,startGame,setInput,stepGame,snapshot } from '../src/game.js';
+import { createGame,addPlayer,removePlayer,startGame,setMap,setInput,stepGame,snapshot } from '../src/game.js';
 export default {
   async fetch(request, env) {
     const url=new URL(request.url);
-    if(url.pathname==='/api/health')return Response.json({ok:true,version:'0.1.0'});
+    if(url.pathname==='/api/health')return Response.json({ok:true,version:'0.2.0-3d'});
     const match=url.pathname.match(/^\/api\/room\/([A-Z0-9]{6,8})$/);
     if(match){
       if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});
@@ -32,11 +32,13 @@ export class PantryRoom {
       if(!conn.joined){
         if(msg.type!=='join')return;
         if(this.game.phase==='playing'){send({type:'error',message:'回合進行中，請稍後加入。'});return server.close(1008,'Round in progress');}
-        const p=addPlayer(this.game,id,msg.name,msg.role);
+        if(!this.game.players.length)this.game=createGame(typeof msg.map==='string'?msg.map:undefined);
+        const p=addPlayer(this.game,id,msg.name,msg.role,false,msg.character);
         if(!p){send({type:'error',message:'房間已滿'});return server.close(1008,'Room full');}
         conn.joined=true;send({type:'welcome',id});this.broadcast();return;
       }
       if(msg.type==='input'){setInput(this.game.players.find(p=>p.id===id),msg);return;}
+      if(msg.type==='map'){if(setMap(this.game,id,msg.map))this.broadcast();else send({type:'error',message:'只有房主可在回合外切換地圖。'});return;}
       if(msg.type==='start'){if(!startGame(this.game,id))send({type:'error',message:'需由房主開始，且房內至少一隻貓與一隻鼠。'});this.broadcast();}
     });
     if(!this.tick){this.last=Date.now();this.tick=setInterval(()=>{const now=Date.now();stepGame(this.game,(now-this.last)/1000);this.last=now;if(this.game.phase==='playing'||this.game.phase==='ended')this.broadcast();},50);}

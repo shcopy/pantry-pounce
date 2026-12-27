@@ -7,25 +7,25 @@
 <body>
 <div id="stage" aria-label="3D 遊戲場景"></div>
 <div id="hud" hidden>
-<header class="hud-top"><div class="brand mini"><span>PP</span> PANTRY POUNCE</div><div class="score"><b id="mouseScore">0</b> <span>🧀 / 🐾</span> <b id="catScore">0</b></div><div id="timer" class="timer">1:30</div></header>
-<div class="hud-left card"><div id="mode"></div><div id="roomInfo"></div><div class="players" id="players"></div><div class="actions"><button id="startMatch" hidden>開始回合</button><button id="invite" hidden>複製邀請</button><button id="leave" class="secondary">離開</button></div></div>
-<div class="hud-bottom"><div id="notice" class="notice" role="status"></div><span id="skill">Shift / 空白鍵：衝刺</span></div>
-<div class="touch" id="touch"><div class="pad"><button data-key="up" aria-label="向上">▲</button><button data-key="left" aria-label="向左">◀</button><button data-key="down" aria-label="向下">▼</button><button data-key="right" aria-label="向右">▶</button></div><button id="dash" class="dash">衝刺</button></div>
+<header class="hud-top"><div class="brand mini"><span>PP</span> PANTRY POUNCE</div><div class="score"><b id="mouseScore">0</b> <span>🧀 / 🐱</span> <b id="catScore">0</b> <span> / 🍪 </span><b id="neutralScore">0</b></div><div id="timer" class="timer">1:30</div></header>
+<div class="hud-left card"><div id="mode"></div><div id="roomInfo"></div><select id="roomMap" aria-label="房主選擇地圖" hidden></select><div class="players" id="players"></div><div class="actions"><button id="startMatch" hidden>開始回合</button><button id="invite" hidden>複製邀請</button><button id="leave" class="secondary">離開</button></div></div>
+<div class="hud-bottom"><div id="notice" class="notice" role="status"></div><span id="skill">Shift：衝刺 · 空白鍵：跳躍</span></div>
+<div class="touch" id="touch"><div class="pad"><button data-key="up" aria-label="向上">▲</button><button data-key="left" aria-label="向左">◀</button><button data-key="down" aria-label="向下">▼</button><button data-key="right" aria-label="向右">▶</button></div><div class="touch-actions"><button id="jump" class="dash" data-key="jump">跳躍</button><button id="dash" class="dash" data-key="dash">衝刺</button></div></div>
 </div>
 <main id="menu" class="menu">
 <div class="brand"><span>PP</span> PANTRY POUNCE</div>
 <p class="eyebrow">食物櫃大作戰</p><h1>搶起司，<br>別被抓包<span>！</span></h1>
-<p class="lead">一場廚房裡的迷你大亂鬥。扮演鼠鼠搶起司，或化身貓咪守住食物櫃。</p>
+<p class="lead">四張立體場景、三個陣營。跳上家具、搶起司、追捕鼠鼠或收集點心！</p>
 <form id="joinForm">
 <label for="name">暱稱</label><input id="name" maxlength="18" placeholder="取個可愛的名字" autocomplete="nickname" value="玩家">
-<label for="role">選擇角色</label><select id="role"><option value="mouse">🐭 杏仁｜起司鼠</option><option value="cat">🐱 柚子｜巡邏貓</option></select>
+<label for="role">選擇角色</label><select id="role"></select><div id="characterInfo" class="character-info"></div><label for="map">選擇場景（房主決定）</label><select id="map"></select><div id="mapInfo" class="character-info"></div>
 <label for="code">房間代碼（加入朋友）</label><input id="code" maxlength="8" placeholder="例如 P7N4Q2" autocomplete="off">
 <div class="actions"><button type="submit" id="join">加入房間</button><button type="button" id="create" class="secondary">建立房間</button></div>
 <button type="button" id="practice" class="practice">單人練習 →</button>
 <p id="error" class="error" role="alert"></p>
 </form>
-<div class="controls-copy">WASD / 方向鍵移動 · Shift / 空白鍵衝刺<br>支援手機觸控 · 線上房間最多 8 人</div>
+<div class="controls-copy">WASD / 方向鍵移動 · Shift 衝刺 · 空白鍵跳躍<br>支援手機觸控 · 線上房間最多 8 人</div>
 </main>
-<section id="results" class="results" hidden><p class="eyebrow">ROUND COMPLETE</p><h2 id="winner"></h2><p id="finalScore"></p><button id="again">返回大廳</button></section>
+<div class="audio-controls"><button id="sound" type="button">音樂</button><label for="volume" class="sr-only">音量</label><input id="volume" type="range" min="0" max="100" aria-label="音量"></div><section id="results" class="results" hidden><p class="eyebrow">ROUND COMPLETE</p><h2 id="winner"></h2><p id="finalScore"></p><button id="again">返回大廳</button></section>
 <script type="module" src="/src/main.js"></script>
 </body></html>

@@ -1,58 +1,40 @@
-# Pantry Pounce — 食物櫃大作戰
+# Pantry Pounce — 食物櫃大作戰（3D 開發版）
 
-原創 3D 卡通貓鼠追逐遊戲。支援單人 AI 練習、2–8 人連線、房間邀請連結、手機觸控與鍵盤。
+原創程序化卡通貓鼠追逐遊戲。此分支為獨立 3D 開發版，不覆蓋 main 或正式 Worker。
 
-## 遊戲規則
+## 玩法
 
-- 鼠鼠：收集廚房中的起司，團隊達到 18 塊即可獲勝。
-- 貓咪：追趕鼠鼠，團隊抓包 10 次即可獲勝。被抓到的鼠鼠會傳送到安全位置並暫時無敵。
-- 每回合 90 秒；時間到比較各隊的目標完成比例。
-- WASD 或方向鍵移動，Shift / 空白鍵衝刺，手機使用畫面方向鍵與衝刺鍵。
-- 房主建立房間後分享邀請連結；需兩種角色皆有人才能開始。
+- 三個陣營：鼠鼠收集 18 塊起司、貓咪抓包 10 次、點心隊收集 12 個點心。90 秒到時比較目標完成比例。點心隊為選用陣營；線上開局至少一貓一鼠。
+- 14 個原創可選角色，各有配色、配件、移動速度、跳躍高度與衝刺冷卻差異。
+- 四張地圖：晨光廚房 54×40、陽光後院 64×48、霓虹小巷 60×36、地底起司堡 52×40。每張包含障礙、平台與獨立食物位置。
+- WASD / 方向鍵移動、Shift 衝刺、空白鍵跳躍；手機有獨立跳躍與衝刺鍵。
+- 單人模式配置 2 貓、4 鼠、2 點心隊（含玩家）；線上 WebSocket 房間最多八人，房主可在回合外選擇地圖。
+- 三首原創配樂及跳躍、抓包、收集、衝刺音效。使用音量調整和靜音；第一次互動後播放，不在背景頁播放。
 
-## 本機開發
+## 開發測試
 
-需要 Node.js 26.15.1 LTS。
+使用 .nvmrc 指定的 Node 版本；本機與 CI 需一致。
 
 ```sh
 npm ci
 npm test
-npm run dev        # Vite 單人練習
-npm run dev:online # 本機 Worker + Durable Object + 多人 WebSocket
+npm run dev
+npm run dev:online
+npm run build
 ```
 
-## Cloudflare 部署
-
-目標 Worker：`pantry-pounce`。建議自訂網域：`pantry-pounce.shworks.app`（需由網域擁有者實際綁定）。
-
-本專案使用 Workers Static Assets 與 Durable Objects（SQLite migration）。不要只部署靜態 Pages，否則線上房間功能無法使用。
-
-Cloudflare Workers 的 Git 整合設定：
+## Cloudflare 獨立部署
 
 - Repository: `shcopy/pantry-pounce`
-- Production branch: `main`
+- Production branch: `feature/3d-game`
+- Worker name: `pantry-pounce-3d`
 - Root directory: repository root
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
-- Node 版本: 26.15.1 LTS
+- 建議自訂網域：`pantry-pounce-3d.shworks.app`（需網域擁有者實際綁定）
 
-若改用 CLI：
+原版 `pantry-pounce.shworks.app` 與 main 保持不變。使用 Workers 靜態資源與 Durable Objects（SQLite migration），不要只部署靜態 Pages。部署完成後測試 `/api/health`、多個瀏覽器線上房間、行動裝置及音量。
 
-```sh
-npx wrangler login
-npm run deploy
-```
+## 現階段限制
 
-Cloudflare Dashboard 的 Workers & Pages 中，選擇 pantry-pounce Worker → Settings → Domains & Routes → Custom Domain，綁定已確認的網域。不要把 Cloudflare API Token 提交到 GitHub。
-
-部署後可開啟 `/api/health` 檢查 Worker，並用兩個瀏覽器分別選貓與鼠加入同一房間測試。
-
-## 架構
-
-- Three.js：原創程序化 3D 場景、角色模型與渲染。
-- Vite：前端打包。
-- Cloudflare Workers：靜態資源及線上連線入口。
-- Durable Objects：每個房間獨立 WebSocket、伺服器權威遊戲狀態、輸入限制、房主與人數管理。
-- Node test：核心遊戲邏輯測試。
-
-目前為 MVP：房間狀態在記憶體內，連線中斷需重新加入；沒有長期帳號、跨房間排行榜或配對服務。連線房間採活躍計時，正式多人營運前應做負載測試與成本評估。
+3D 媒體皆為原創程序化模型、原創生成音訊；未使用第三方卡通角色。碰撞採矩形高度平台近似，非完整剛體物理；不同角色主要以造型及移動屬性區分。AI 為局部避障與目標追逐，非完整導航網格。房間狀態保存在記憶體，尚未提供持久帳號、排行榜、斷線重連或大規模負載測試。

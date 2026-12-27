@@ -1,59 +1,54 @@
-import './style.css';import {makeScene} from './scene.js';
-import {createGame,addPlayer,startGame,setInput,stepGame,snapshot} from './game.js';
+import './style.css';
+import {makeScene} from './scene.js';
+import {createGame,addPlayer,startGame,setInput,stepGame,snapshot,setMap,GOALS} from './game.js';
+import {CHARACTERS,ROLE_ICON,ROLE_LABEL,characterFor} from './characters.js';
+import {WORLDS,worldFor} from './worlds.js';
+import {makeAudio} from './audio.js';
 const $=id=>document.getElementById(id);
 const menu=$('menu'),hud=$('hud'),results=$('results'),error=$('error');
 let scene;
 try{scene=makeScene($('stage'));}catch(e){error.textContent='無法啟動 WebGL，請使用支援 3D 的瀏覽器。';throw e;}
-let local=null,state=null,socket=null,myId=null,room='',mode='menu',keys=new Set(),last=performance.now(),lastSent=0,notice='',preview=createGame();
-addPlayer(preview,'a','杏仁','mouse',true);addPlayer(preview,'b','柚子','cat',true);preview.players[0].x=4;preview.players[0].z=3;preview.players[1].x=8;preview.players[1].z=-2;
+let local=null,state=null,socket=null,myId=null,room='',mode='menu',keys=new Set(),last=performance.now(),lastSent=0,lastHud=0,notice='',preview=createGame(),previous=null;
+const addOption=(select,value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);};
+for(const [role,label] of Object.entries(ROLE_LABEL)){const group=document.createElement('optgroup');group.label=label;for(const [id,c] of Object.entries(CHARACTERS))if(c.role===role)addOption(group,id,ROLE_ICON[role]+' '+c.name+'｜'+c.skill);$('role').append(group);}
+for(const [id,w] of Object.entries(WORLDS)){addOption($('map'),id,w.name+' · '+w.halfX*2+'×'+w.halfZ*2);addOption($('roomMap'),id,w.name);}
+const audio=makeAudio();
+$('sound').textContent=audio.muted?'音樂：關':'音樂：開';$('volume').value=audio.volume*100;
+$('sound').addEventListener('click',()=>{$('sound').textContent=audio.toggle()?'音樂：關':'音樂：開';});
+$('volume').addEventListener('input',()=>audio.setVolume($('volume').value/100));
+document.addEventListener('pointerdown',()=>audio.unlock(),{passive:true});document.addEventListener('keydown',()=>audio.unlock());
+function refreshPreview(){const c=characterFor($('role').value),w=worldFor($('map').value);$('characterInfo').textContent=c.skill+' · 速度 '+c.speed.toFixed(1)+' · 跳高 '+c.jump.toFixed(1)+' · 衝刺冷卻 '+c.dash.toFixed(1)+' 秒';$('mapInfo').textContent=w.description;
+ preview=createGame($('map').value);const p=addPlayer(preview,'preview-'+$('role').value,c.name,c.role,true,$('role').value);p.x=3;p.z=4;const rival=addPlayer(preview,'preview-rival','夥伴',c.role==='cat'?'mouse':'cat',true);rival.x=-4;rival.z=4;audio.choose(w.music);}
+$('role').addEventListener('change',refreshPreview);$('map').addEventListener('change',refreshPreview);refreshPreview();
 const invited=new URL(location.href).searchParams.get('room');if(invited)$('code').value=invited.toUpperCase().slice(0,8);
-
-let ac, music, beat=0, muted=false, previous=null;
-const soundButton=document.createElement('button');
-soundButton.textContent='音效：開';soundButton.type='button';
-Object.assign(soundButton.style,{position:'fixed',bottom:'12px',right:'12px',zIndex:'9999',padding:'8px 12px'});
-document.body.append(soundButton);
-function tone(hz,d=.12,v=.045,type='sine',delay=0){
- if(!ac||ac.state!=='running'||muted)return;
- const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();
- o.type=type;o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d+.02);
-}
-function unlock(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac??=new A();ac.resume().catch(()=>{});if(!music)music=setInterval(()=>{if(document.hidden||muted)return;const notes=[523,659,784,659,587,698,880,698,523,659,784,1047,587,698,784,0];const n=notes[beat++%notes.length];if(n)tone(n,.18,.018,'triangle');if(beat%4===1)tone(beat%8===1?131:147,.28,.025,'sine');},mode==='menu'?300:260);}catch{}}
-document.addEventListener('pointerdown',unlock,{passive:true});
-document.addEventListener('keydown',unlock);
-soundButton.addEventListener('click',()=>{muted=!muted;soundButton.textContent=muted?'音效：關':'音效：開';});
-function audioState(s){if(!s)return;const p=previous;previous={phase:s.phase,mouse:s.mouseScore,cat:s.catScore,dash:s.players.find(x=>x.id===myId)?.dash||0};if(!p||p.phase!==s.phase){if(s.phase==='playing'){[392,523,659].forEach((n,i)=>tone(n,.18,.05,'triangle',i*.09));}if(s.phase==='ended'){[523,659,784,1047].forEach((n,i)=>tone(n,.3,.05,'triangle',i*.13));}return;}if(s.phase!=='playing')return;if(s.mouseScore>p.mouse){tone(880,.1,.05);tone(1175,.14,.04,'sine',.07);}if(s.catScore>p.cat){tone(180,.22,.06,'triangle');tone(110,.18,.04,'triangle',.08);}if(previous.dash>p.dash+.3)tone(330,.15,.035,'triangle');}
-
-function input(){return {x:Number(keys.has('right'))-Number(keys.has('left')),z:Number(keys.has('down'))-Number(keys.has('up')),dash:keys.has('dash')};}
-const keyMap={w:'up',arrowup:'up',a:'left',arrowleft:'left',s:'down',arrowdown:'down',d:'right',arrowright:'right',shift:'dash',' ':'dash'};
-window.addEventListener('keydown',e=>{if(mode==='menu'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=keyMap[e.key.toLowerCase()];if(k){keys.add(k);e.preventDefault();}});
+function audioState(s){if(!s)return;audio.choose(worldFor(s.map).music);const me=s.players.find(x=>x.id===myId),p=previous;previous={phase:s.phase,mouse:s.mouseScore,cat:s.catScore,neutral:s.neutralScore,dash:me?.dash||0,y:me?.y||0,vy:me?.vy||0};if(!p||p.phase!==s.phase)return;if(s.phase!=='playing')return;if(s.mouseScore>p.mouse||s.neutralScore>p.neutral)audio.play('pop');if(s.catScore>p.cat)audio.play('catch');if(previous.dash>p.dash+.3)audio.play('dash');if(previous.vy>1&&p.vy<=0)audio.play('jump');}
+function input(){return{x:Number(keys.has('right'))-Number(keys.has('left')),z:Number(keys.has('down'))-Number(keys.has('up')),dash:keys.has('dash'),jump:keys.has('jump')};}
+const keyMap={w:'up',arrowup:'up',a:'left',arrowleft:'left',s:'down',arrowdown:'down',d:'right',arrowright:'right',shift:'dash',' ':'jump'};
+window.addEventListener('keydown',e=>{if(mode==='menu'||/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName))return;const k=keyMap[e.key.toLowerCase()];if(k){keys.add(k);e.preventDefault();}});
 window.addEventListener('keyup',e=>{const k=keyMap[e.key.toLowerCase()];if(k){keys.delete(k);if(mode!=='menu')e.preventDefault();}});
 window.addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>keys.clear());
-for(let button of [...document.querySelectorAll('[data-key]'),$('dash')]){const k=button.dataset.key||'dash';button.addEventListener('pointerdown',e=>{button.setPointerCapture(e.pointerId);keys.add(k);e.preventDefault();});for(let ev of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(ev,()=>keys.delete(k));}
-function begin(){previous=null;menu.hidden=true;hud.hidden=false;results.hidden=true;error.textContent='';keys.clear();}
-function exit(message=''){previous=null;const old=socket;socket=null;if(old)old.close();mode='menu';local=null;state=null;myId=null;room='';notice='';menu.hidden=false;hud.hidden=true;results.hidden=true;error.textContent=message;keys.clear();$('join').disabled=false;$('create').disabled=false;$('practice').disabled=false;}
-function renderHud(){if(!state)return;audioState(state);const me=state.players.find(p=>p.id===myId);$('mode').textContent=(mode==='practice'?'單人練習':'線上房間')+' · '+(me?.role==='cat'?'巡邏貓':'起司鼠');$('roomInfo').textContent=mode==='online'?'代碼 '+room+' · '+state.players.length+'/8':'90 秒挑戰';
-$('mouseScore').textContent=state.mouseScore;$('catScore').textContent=state.catScore;const t=Math.ceil(state.time);$('timer').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
-$('players').replaceChildren(...state.players.map(p=>{const el=document.createElement('div');el.className='player'+(p.id===myId?' self':'');const n=document.createElement('span');n.textContent=(p.role==='cat'?'🐱 ':'🐭 ')+p.name+(p.id===state.host?' ♛':'');const score=document.createElement('b');score.textContent=p.score;el.append(n,score);return el;}));
-$('startMatch').hidden=mode!=='online'||state.host!==myId||state.phase==='playing';$('invite').hidden=mode!=='online';$('startMatch').textContent=state.phase==='ended'?'再玩一局':'開始回合';
-$('notice').textContent=notice||(state.phase==='lobby'?'等待房主開始：至少一隻貓與一隻鼠':me?.stun>0?'被抓包啦！短暫休息後繼續':me?.role==='mouse'?'收集 18 塊起司！':'抓到 10 次鼠鼠！');
-$('skill').textContent=me?.dash>0?'衝刺冷卻 '+me.dash.toFixed(1)+' 秒':'衝刺就緒 · Shift / 空白鍵';
-if(state.phase==='ended'){results.hidden=false;$('winner').textContent=state.winner==='mouse'?'鼠鼠勝利！':state.winner==='cat'?'貓咪勝利！':'平手！';$('finalScore').textContent='起司 '+state.mouseScore+' · 抓包 '+state.catScore;$('again').textContent=mode==='online'&&state.host===myId?'再玩一局':'返回大廳';}else{results.hidden=true;}
+for(let button of document.querySelectorAll('[data-key]')){const k=button.dataset.key;button.addEventListener('pointerdown',e=>{button.setPointerCapture(e.pointerId);keys.add(k);e.preventDefault();});for(let ev of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(ev,()=>keys.delete(k));}
+function begin(){previous=null;menu.hidden=true;hud.hidden=false;results.hidden=true;error.textContent='';keys.clear();document.activeElement?.blur();audio.unlock();}
+function exit(message=''){previous=null;const old=socket;socket=null;if(old)old.close();mode='menu';local=null;state=null;myId=null;room='';notice='';menu.hidden=false;hud.hidden=true;results.hidden=true;error.textContent=message;keys.clear();$('join').disabled=$('create').disabled=$('practice').disabled=false;refreshPreview();}
+function renderHud(){if(!state)return;audioState(state);const me=state.players.find(p=>p.id===myId),w=worldFor(state.map);$('mode').textContent=(mode==='practice'?'單人練習':'線上房間')+' · '+(me?characterFor(me.character).name:'')+' · '+(me?ROLE_LABEL[me.role]:'');$('roomInfo').textContent=w.name+' · '+(mode==='online'?'代碼 '+room+' · '+state.players.length+'/8':'8 人 AI 對戰');
+ $('mouseScore').textContent=state.mouseScore;$('catScore').textContent=state.catScore;$('neutralScore').textContent=state.neutralScore;const t=Math.ceil(state.time);$('timer').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+ $('players').replaceChildren(...state.players.map(p=>{const el=document.createElement('div');el.className='player'+(p.id===myId?' self':'');const n=document.createElement('span');n.textContent=ROLE_ICON[p.role]+' '+p.name+(p.bot?' · AI':'')+(p.id===state.host?' ♛':'');const score=document.createElement('b');score.textContent=p.score;el.append(n,score);return el;}));
+ const host=mode==='online'&&state.host===myId&&state.phase!=='playing';$('roomMap').hidden=!host;if(document.activeElement!==$('roomMap'))$('roomMap').value=state.map;$('startMatch').hidden=!host;$('invite').hidden=mode!=='online';$('startMatch').textContent=state.phase==='ended'?'再玩一局':'開始回合';
+ $('notice').textContent=notice||(state.phase==='lobby'?'等待房主開始：至少一隻貓與一隻鼠':me?.stun>0?'被抓包啦！短暫休息後繼續':me?.role==='mouse'?'收集 '+GOALS.mouse+' 塊起司！':me?.role==='neutral'?'收集 '+GOALS.neutral+' 個點心！':'抓到 '+GOALS.cat+' 次鼠鼠！');
+ $('skill').textContent=(me?.dash>0?'衝刺冷卻 '+me.dash.toFixed(1)+' 秒':'衝刺就緒 · Shift')+' ｜ 空白鍵跳躍';
+ if(state.phase==='ended'){results.hidden=false;$('winner').textContent=state.winner==='mouse'?'鼠鼠勝利！':state.winner==='cat'?'貓咪勝利！':state.winner==='neutral'?'點心隊勝利！':'平手！';$('finalScore').textContent='起司 '+state.mouseScore+' · 抓包 '+state.catScore+' · 點心 '+state.neutralScore;$('again').textContent=mode==='practice'||state.host===myId?'再玩一局':'返回大廳';}else results.hidden=true;
 }
-$('practice').addEventListener('click',()=>{mode='practice';myId='me';local=createGame();const role=$('role').value;addPlayer(local,myId,$('name').value,role);addPlayer(local,'bot',role==='mouse'?'柚子 AI':'杏仁 AI',role==='mouse'?'cat':'mouse',true);startGame(local,myId);state=snapshot(local);begin();renderHud();});
-function online(code){if(!/^[A-Z0-9]{6,8}$/.test(code)){error.textContent='請輸入 6–8 位英文字母或數字。';return;}room=code;error.textContent='正在連線…';$('join').disabled=$('create').disabled=$('practice').disabled=true;
- const protocol=location.protocol==='https:'?'wss:':'ws:';let ws;try{ws=new WebSocket(protocol+'//'+location.host+'/api/room/'+code);}catch{exit('無法建立連線');return;}socket=ws;
+$('practice').addEventListener('click',()=>{mode='practice';myId='me';local=createGame($('map').value);const selected=$('role').value,c=characterFor(selected);addPlayer(local,myId,$('name').value,c.role,false,selected);const teams={cat:2,mouse:4,neutral:2};for(const [role,total] of Object.entries(teams)){const choices=Object.entries(CHARACTERS).filter(([id,q])=>q.role===role&&id!==selected);const count=total-(role===c.role?1:0);for(let i=0;i<count;i++){const [id,q]=choices[i%choices.length];addPlayer(local,'bot-'+id,q.name,role,true,id);}}startGame(local,myId);state=snapshot(local);begin();renderHud();});
+function online(code){if(!/^[A-Z0-9]{6,8}$/.test(code)){error.textContent='請輸入 6–8 位英文字母或數字。';return;}room=code;error.textContent='正在連線…';$('join').disabled=$('create').disabled=$('practice').disabled=true;const protocol=location.protocol==='https:'?'wss:':'ws:';let ws;try{ws=new WebSocket(protocol+'//'+location.host+'/api/room/'+code);}catch{exit('無法建立連線');return;}socket=ws;
  let timeout=setTimeout(()=>{if(socket===ws&&!myId)exit('連線逾時。請確認 Worker 已啟動。');},12000);
- ws.addEventListener('open',()=>{if(socket!==ws)return;ws.send(JSON.stringify({type:'join',name:$('name').value,role:$('role').value}));});
+ ws.addEventListener('open',()=>{if(socket!==ws)return;const character=$('role').value;ws.send(JSON.stringify({type:'join',name:$('name').value,character,role:characterFor(character).role,map:$('map').value}));});
  ws.addEventListener('message',event=>{if(socket!==ws)return;let msg;try{msg=JSON.parse(event.data);}catch{return;}if(msg.type==='welcome'){clearTimeout(timeout);mode='online';myId=msg.id;begin();}else if(msg.type==='state'){state=msg.state;notice='';renderHud();}else if(msg.type==='error'){notice=msg.message;error.textContent=msg.message;if(state)renderHud();}});
- ws.addEventListener('close',()=>{clearTimeout(timeout);if(socket===ws)exit(error.textContent==='正在連線…'?'無法連線或房間已滿。':error.textContent||'連線已中斷，請重新加入。');});
- ws.addEventListener('error',()=>{if(socket===ws&&mode==='menu')error.textContent='多人模式需要透過 Cloudflare Worker 啟動。';});
+ ws.addEventListener('close',()=>{clearTimeout(timeout);if(socket===ws)exit(error.textContent==='正在連線…'?'無法連線或房間已滿。':error.textContent||'連線已中斷，請重新加入。');});ws.addEventListener('error',()=>{if(socket===ws&&mode==='menu')error.textContent='多人模式需要透過 Cloudflare Worker 啟動。';});
 }
-$('joinForm').addEventListener('submit',e=>{e.preventDefault();online($('code').value.trim().toUpperCase());});
-$('create').addEventListener('click',()=>{let bytes=crypto.getRandomValues(new Uint8Array(6)),chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const code=Array.from(bytes,b=>chars[b%chars.length]).join('');$('code').value=code;online(code);});
-$('leave').addEventListener('click',()=>exit());
-$('startMatch').addEventListener('click',()=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'start'}));});
+$('joinForm').addEventListener('submit',e=>{e.preventDefault();online($('code').value.trim().toUpperCase());});$('create').addEventListener('click',()=>{let bytes=crypto.getRandomValues(new Uint8Array(6)),chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';const code=Array.from(bytes,b=>chars[b%chars.length]).join('');$('code').value=code;online(code);});
+$('leave').addEventListener('click',()=>exit());$('startMatch').addEventListener('click',()=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'start'}));});
+$('roomMap').addEventListener('change',()=>{if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'map',map:$('roomMap').value}));});
 $('invite').addEventListener('click',async()=>{let u=new URL(location.href);u.searchParams.set('room',room);try{await navigator.clipboard.writeText(u.href);notice='已複製邀請連結！';}catch{notice='房間代碼：'+room;}renderHud();});
-$('again').addEventListener('click',()=>{if(mode==='online'&&state.host===myId&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'start'}));else exit();});
-function animate(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(mode==='practice'&&local){setInput(local.players.find(p=>p.id===myId),input());stepGame(local,dt);state=snapshot(local);if(now-lastSent>80){renderHud();lastSent=now;}}else if(mode==='online'&&socket?.readyState===WebSocket.OPEN&&now-lastSent>60){socket.send(JSON.stringify({type:'input',...input()}));lastSent=now;}scene.draw(mode==='menu'?preview:state,myId,dt,mode==='menu');requestAnimationFrame(animate);}
+$('again').addEventListener('click',()=>{if(mode==='practice'&&local){startGame(local,myId);state=snapshot(local);begin();renderHud();}else if(mode==='online'&&state.host===myId&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'start'}));else exit();});
+function animate(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(mode==='practice'&&local){setInput(local.players.find(p=>p.id===myId),input());stepGame(local,dt);state=snapshot(local);if(now-lastHud>80){renderHud();lastHud=now;}}else if(mode==='online'&&socket?.readyState===WebSocket.OPEN&&now-lastSent>60){socket.send(JSON.stringify({type:'input',...input()}));lastSent=now;}scene.draw(mode==='menu'?preview:state,myId,dt,mode==='menu');requestAnimationFrame(animate);}
 requestAnimationFrame(animate);
