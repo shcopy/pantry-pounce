@@ -2,7 +2,30 @@
   "name": "pantry-pounce",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-27",
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "PantryRoom" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PantryRoom"] }]
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "PantryRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PantryRoom"
+      ]
+    }
+  ],
+  "build": {
+    "command": "npm run build"
+  }
 }
