@@ -1,6 +1,6 @@
 import {DEFAULT_WORLD,worldFor,worldId,spawns,contains,makeFood} from './worlds.js';
 import {characterFor,characterId} from './characters.js';
-export const LIMIT=8,ROUND_SECONDS=90,HALF_X=worldFor(DEFAULT_WORLD).halfX,HALF_Z=worldFor(DEFAULT_WORLD).halfZ;
+export const LIMIT=8,ROUND_SECONDS=180,HALF_X=worldFor(DEFAULT_WORLD).halfX,HALF_Z=worldFor(DEFAULT_WORLD).halfZ;
 export const OBSTACLES=worldFor(DEFAULT_WORLD).obstacles;
 export const GOALS={mouse:18,cat:10,neutral:12};
 const G=18;
@@ -24,7 +24,7 @@ function botInput(g,p){const w=worldFor(g.map);let targets=p.role==='cat'?g.play
  let a=Math.atan2(t.z-p.z,t.x-p.x),r=radius(p),direct={x:Math.cos(a),z:Math.sin(a)};if(blocked(w,p.x+direct.x*.85,p.z+direct.z*.85,r,p.y)&&p.grounded)return{...direct,jump:true,dash:false};
  for(let i of [0,.6,-.6,1.2,-1.2,1.8,-1.8,2.7,-2.7]){let x=Math.cos(a+i),z=Math.sin(a+i);if(!blocked(w,p.x+x*.85,p.z+z*.85,r,p.y))return{x,z,dash:distance(p,t)>5,jump:t.y>p.y+.5&&distance(p,t)<5};}
  return{x:0,z:0,jump:true};}
-export function stepGame(g,dt){if(g.phase!=='playing'||!Number.isFinite(dt))return;dt=Math.min(.1,Math.max(0,dt));const w=worldFor(g.map);g.time=Math.max(0,g.time-dt);
+export function stepGame(g,dt){if(g.phase!=='playing'||!Number.isFinite(dt))return;dt=Math.min(.1,Math.max(0,dt));const w=worldFor(g.map);g.time=Math.max(0,g.time-dt);if(g.time<1e-8)g.time=0;
  for(const f of g.food)if(!f.active){f.respawn-=dt;if(f.respawn<=0)f.active=true;}
  for(const p of g.players){if(p.bot)setInput(p,botInput(g,p));p.stun=Math.max(0,p.stun-dt);p.dash=Math.max(0,p.dash-dt);p.dashLeft=Math.max(0,p.dashLeft-dt);if(p.stun>0)continue;
   const spec=characterFor(p.character,p.role),{x,z,dash,jump}=p.input;
@@ -40,6 +40,6 @@ export function stepGame(g,dt){if(g.phase!=='playing'||!Number.isFinite(dt))retu
   if(p.role!=='cat')for(const f of g.food)if(f.active&&f.kind===(p.role==='mouse'?'cheese':'treat')&&distance(p,f)<.95&&Math.abs(p.y-f.y)<.85){f.active=false;f.respawn=8;p.score++;g[p.role+'Score']++;}
  }
  for(const cat of g.players.filter(p=>p.role==='cat'&&p.stun<=0))for(const mouse of g.players.filter(p=>p.role==='mouse'&&p.stun<=0))if(distance(cat,mouse)<1.06&&Math.abs(cat.y-mouse.y)<.9){mouse.stun=2.25;cat.score++;g.catScore++;const safe=spawns(w).sort((a,b)=>Math.hypot(b[0]-cat.x,b[1]-cat.z)-Math.hypot(a[0]-cat.x,a[1]-cat.z))[0];[mouse.x,mouse.z]=safe;Object.assign(mouse,{y:0,vy:0,grounded:true});}
- const active=Object.keys(GOALS).filter(r=>g.players.some(p=>p.role===r));if(active.some(r=>g[r+'Score']>=GOALS[r])||g.time<=0){g.phase='ended';const ranks=active.map(r=>[r,g[r+'Score']/GOALS[r]]).sort((a,b)=>b[1]-a[1]);g.winner=ranks.length>1&&ranks[0][1]===ranks[1][1]?'draw':ranks[0]?.[0]||'draw';}
+ const active=Object.keys(GOALS).filter(r=>g.players.some(p=>p.role===r));if(g.time<=0){g.phase='ended';const ranks=active.map(r=>[r,g[r+'Score']/GOALS[r]]).sort((a,b)=>b[1]-a[1]);g.winner=ranks.length>1&&ranks[0][1]===ranks[1][1]?'draw':ranks[0]?.[0]||'draw';}
 }
 export function snapshot(g){return {...g,food:g.food.map(({id,x,y,z,kind,active})=>({id,x,y,z,kind,active})),players:g.players.map(({input,jumpHeld,...p})=>p)};}

@@ -45,7 +45,7 @@ test('neutral team collects treats and cannot collect cheese',()=>{
  const {g,n}=match();const f=g.food.find(f=>f.kind==='treat'),c=g.food.find(f=>f.kind==='cheese'&&f.y===0);
  n.x=c.x;n.z=c.z;stepGame(g,.05);assert.equal(n.score,0);
  n.x=f.x;n.z=f.z;stepGame(g,.05);assert.equal(n.score,1);assert.equal(g.neutralScore,1);
- g.neutralScore=GOALS.neutral;stepGame(g,.05);assert.equal(g.winner,'neutral');
+ g.neutralScore=GOALS.neutral;stepGame(g,.05);assert.equal(g.phase,'playing');g.time=.01;stepGame(g,.05);assert.equal(g.winner,'neutral');
 });
 test('cat cannot tag mice on a different vertical level',()=>{
  const {g,m,c}=match();c.x=m.x;c.z=m.z;m.y=2.5;m.grounded=false;m.vy=0;stepGame(g,.05);assert.equal(g.catScore,0);
@@ -54,8 +54,8 @@ test('eight-player AI simulations complete without invalid positions',()=>{
  for(const id of Object.keys(WORLDS)){
   const g=createGame(id);addPlayer(g,'host','host','mouse');for(const [i,role] of ['mouse','mouse','mouse','cat','cat','neutral','neutral'].entries())addPlayer(g,'bot'+i,'bot',role,true);
   assert.ok(startGame(g,'host'));
-  for(let i=0;i<1800&&g.phase==='playing';i++)stepGame(g,.05);
+  for(let i=0;i<3600&&g.phase==='playing';i++)stepGame(g,.05);
   assert.ok(g.players.every(p=>[p.x,p.y,p.z].every(Number.isFinite)));
-  assert.ok(g.mouseScore+g.neutralScore+g.catScore>0);
+  assert.ok(g.mouseScore+g.neutralScore+g.catScore>0);assert.equal(g.phase,'ended');
  }
 });

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {worldFor} from './worlds.js';
 import {characterFor} from './characters.js';
+import {followFrame} from './camera.js';
 const mat=(c,roughness=.78,metalness=0)=>new T.MeshStandardMaterial({color:c,roughness,metalness});
 const M={wood:mat('#ae7851'),cream:mat('#fff0d3'),mint:mat('#75b9a5'),blue:mat('#607e9e'),dark:mat('#513c51'),cheese:mat('#ffc84d'),hole:mat('#c77c31'),leaf:mat('#78a96d'),brick:mat('#ad695c'),metal:mat('#758493',.48,.28),grass:mat('#8fb16f'),dirt:mat('#c0a17c'),fire:mat('#f4a442'),pink:mat('#e8a1ae'),eye:mat('#332537')};
 const shared=new Set(Object.values(M));
@@ -75,12 +76,15 @@ const themes={
  den:{sky:'#615265',floor:['#ab805b','#b98c64'],wall:'#8d6555',trim:'#d6a163'}
 };
 export function buildRoom(w){
- const room=new T.Group(),{halfX:x,halfZ:z,theme}=w,t=themes[theme],floor=t.floor.map(mat),wall=mat(t.wall),trim=mat(t.trim);
+ const room=new T.Group(),{halfX:x,halfZ:z,theme}=w,t=themes[theme],floor=t.floor.map(color=>mat(color)),wall=mat(t.wall),trim=mat(t.trim);
+ // A muted surrounding surface and a solid colored base prevent blank seams around any tile.
+ const apron=mat(t.wall,.94,0);box(room,x*2+24,.16,z*2+24,apron,0,-.64,0);
  box(room,x*2+2,.4,z*2+2,M.wood,0,-.28,0);
+ box(room,x*2,.10,z*2,floor[0],0,-.105,0);
  // Instanced checkerboard or paving, even on the largest map.
  const geom=new T.BoxGeometry(1.99,.1,1.99),points=[[],[]],dummy=new T.Object3D();
  for(let a=-x;a<x;a+=2)for(let b=-z;b<z;b+=2)points[(Math.round((a+x)/2)+Math.round((b+z)/2))%2].push([a+1,b+1]);
- points.forEach((list,i)=>{const instance=new T.InstancedMesh(geom,floor[i],list.length);list.forEach(([a,b],j)=>{dummy.position.set(a,-.05,b);dummy.updateMatrix();instance.setMatrixAt(j,dummy.matrix);});instance.receiveShadow=true;room.add(instance);});
+ points.forEach((list,i)=>{const instance=new T.InstancedMesh(geom,floor[i],list.length);list.forEach(([a,b],j)=>{dummy.position.set(a,-.05,b);dummy.updateMatrix();instance.setMatrixAt(j,dummy.matrix);});instance.instanceMatrix.needsUpdate=true;instance.computeBoundingBox();instance.computeBoundingSphere();instance.receiveShadow=true;room.add(instance);});
  for(let a of [-x-.5,x+.5])box(room,.6,1.2,z*2+1,trim,a,.6,0);
  box(room,x*2+1,.7,.55,trim,0,.35,z+.5);
  if(theme==='yard'){for(let a=-x;a<=x;a+=1.8)box(room,1.55,2.7,.28,wall,a,1.35,-z-.5);for(let b of [.75,1.9])box(room,x*2+1,.14,.38,M.wood,0,b,-z-.3);}
@@ -121,26 +125,28 @@ export function buildRoom(w){
  return room;
 }
 export function makeScene(container){
- const scene=new T.Scene();const camera=new T.PerspectiveCamera(44,1,.1,180),renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;container.append(renderer.domElement);
+ const scene=new T.Scene();const camera=new T.PerspectiveCamera(46,1,.1,220),renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;container.append(renderer.domElement);
  scene.add(new T.HemisphereLight('#fff4df','#615071',2.1));const sun=new T.DirectionalLight('#fff0d0',2.8);sun.position.set(-17,32,18);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-39,right:39,top:39,bottom:-39,far:100});sun.shadow.bias=-.0005;scene.add(sun);
  let room=null,currentMap=null;const characters=new Map(),foods=new Map();
- function label(name){const c=document.createElement('canvas');c.width=384;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle='#281f37dd';ctx.roundRect(0,0,384,80,25);ctx.fill();ctx.fillStyle='#fff5e9';ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,192,40,350);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));s.scale.set(2.65,.55,1);s.position.y=2.08;return s;}
+ function label(name,mine){const c=document.createElement('canvas');c.width=384;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle=mine?'#f8ce66':'#281f37dd';ctx.roundRect(0,0,384,80,25);ctx.fill();ctx.fillStyle=mine?'#302238':'#fff5e9';ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(mine?'你 · '+name:name,192,40,350);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,depthWrite:false}));s.scale.set(mine?3.1:2.65,mine?.64:.55,1);s.position.y=2.3;s.renderOrder=mine?30:20;return s;}
  function clear(map){for(const node of map.values())disposeSceneObject(node);map.clear();}
  function loadMap(id){if(currentMap===id)return;currentMap=id;if(room)disposeSceneObject(room);clear(characters);clear(foods);const w=worldFor(id),sky=themes[w.theme].sky;scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,70,130);room=buildRoom(w);scene.add(room);}
  function resize(){let w=container.clientWidth,h=container.clientHeight;renderer.setSize(w,h);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();}window.addEventListener('resize',resize);resize();camera.position.set(0,38,39);
- let menuCam=0;
+ let menuCam=0,wide=false,previousView='',previousMap=null,previousPlayer=null;const aim=new T.Vector3(),dest=new T.Vector3(),destAim=new T.Vector3();
  function draw(state,id,dt,menu=false){
   if(state)loadMap(state.map);
-  if(menu){menuCam+=dt*.35;const p=state?.players[0],cx=p?.x||0,cz=p?.z||0;const offset=camera.aspect>1?-4:0;camera.position.lerp(new T.Vector3(cx+Math.sin(menuCam)*5,9.0,cz+12.7),.065);camera.lookAt(cx+offset,.75,cz);}
-  else if(state){let p=state.players.find(p=>p.id===id);let portrait=camera.aspect<1;const target=new T.Vector3(p?.x||0,(p?.y||0)*.35,p?.z||0);camera.position.lerp(new T.Vector3(target.x,target.y+(portrait?23:20),target.z+(portrait?19:17)),.10);camera.lookAt(target);}
+  const view=menu?'menu':'game';
+  if(menu){menuCam+=dt*.35;const p=state?.players[0],cx=p?.x||0,cz=p?.z||0;const offset=camera.aspect>1?-4:0;dest.set(cx+Math.sin(menuCam)*5,9.0,cz+12.7);destAim.set(cx+offset,.75,cz);}
+  else if(state){const p=state.players.find(p=>p.id===id)||state.players[0],f=followFrame(worldFor(state.map),p,camera.aspect,wide);dest.set(f.position.x,f.position.y,f.position.z);destAim.set(f.target.x,f.target.y,f.target.z);}
+  if(state){const snap=view!==previousView||state.map!==previousMap||id!==previousPlayer||aim.distanceTo(destAim)>16;const ease=snap?1:1-Math.exp(-Math.max(0,dt)*9);camera.position.lerp(dest,ease);aim.lerp(destAim,ease);camera.lookAt(aim);previousView=view;previousMap=state.map;previousPlayer=id;}
   if(state){
-   for(let p of state.players){let node=characters.get(p.id);if(node&&(node.userData.character!==p.character||node.userData.label!==p.name)){disposeSceneObject(node);characters.delete(p.id);node=null;}if(!node){node=buildCharacter(p.character,p.role);node.userData.label=p.name;node.add(label(p.name));scene.add(node);characters.set(p.id,node);node.position.set(p.x,p.y||0,p.z);}
-    const dist=Math.hypot(node.position.x-p.x,node.position.z-p.z),ease=dist>4?1:Math.min(1,dt*14);node.position.x+=(p.x-node.position.x)*ease;node.position.z+=(p.z-node.position.z)*ease;node.position.y+=((p.y||0)-node.position.y)*Math.min(1,dt*18);animateCharacter(node,p,dist,dt,performance.now()/1000);node.userData.ring.visible=p.id===id||menu&&p===state.players[0];node.visible=p.stun<=0||Math.floor(performance.now()/130)%2===0;
+   for(let p of state.players){let node=characters.get(p.id);if(node&&(node.userData.character!==p.character||node.userData.label!==p.name)){disposeSceneObject(node);characters.delete(p.id);node=null;}if(!node){node=buildCharacter(p.character,p.role);node.userData.label=p.name;node.add(label(p.name,p.id===id));scene.add(node);characters.set(p.id,node);node.position.set(p.x,p.y||0,p.z);}
+    const dist=Math.hypot(node.position.x-p.x,node.position.z-p.z),ease=dist>4?1:Math.min(1,dt*14);node.position.x+=(p.x-node.position.x)*ease;node.position.z+=(p.z-node.position.z)*ease;node.position.y+=((p.y||0)-node.position.y)*Math.min(1,dt*18);animateCharacter(node,p,dist,dt,performance.now()/1000);node.userData.ring.visible=p.id===id||menu&&p===state.players[0];node.userData.body.visible=p.stun<=0||Math.floor(performance.now()/130)%2===0;node.visible=true;
    }
    for(let [id,node] of characters)if(!state.players.some(p=>p.id===id)){disposeSceneObject(node);characters.delete(id);}
    for(let f of state.food){let node=foods.get(f.id);if(!node){node=foodModel(f.kind);scene.add(node);foods.set(f.id,node);node.position.set(f.x,0,f.z);}node.visible=f.active;node.rotation.y+=dt*.8;node.position.y=(f.y||0)+.11+Math.sin(performance.now()*.003+f.id)*.09;}
   }
   renderer.render(scene,camera);
  }
- return {draw};
+ return {draw,setWide(value){wide=!!value;}};
 }

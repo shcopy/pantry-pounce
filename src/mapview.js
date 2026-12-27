@@ -4,11 +4,12 @@ const palette={mouse:'#ffd56d',cat:'#fa8c80',neutral:'#80e4bc'};
 const surfaces={kitchen:['#c2b59a','#d6c8ad'],yard:['#7b9e61','#92ad75'],alley:['#747d8c','#858d9a'],den:['#9c785f','#b28a69']};
 function fitCanvas(canvas){const r=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,1.6),w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}return {w,h};}
 function disk(ctx,x,z,r,color,stroke){ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}}
-export function drawMap(canvas,state,id,{full=false,menu=false}={}){
+export function drawMap(canvas,state,id,{full=false,menu=false,wide=false}={}){
  if(!state)return;const {w,h}=fitCanvas(canvas),ctx=canvas.getContext('2d');if(!ctx)return;
  const world=worldFor(state.map),me=state.players.find(p=>p.id===id)||state.players[0];
- let scale=Math.min((w-12)/(world.halfX*2),(h-12)/(world.halfZ*2));if(full&&!menu)scale=Math.max(scale,Math.min(w/23,h/18));
- const centerX=full&&!menu&&me?me.x:0,centerZ=full&&!menu&&me?me.z:0;
+ let scale=Math.min((w-12)/(world.halfX*2),(h-12)/(world.halfZ*2));if(full&&!menu&&!wide)scale=Math.max(scale,Math.min(w/23,h/18));
+ const center=(pos,half,span)=>Math.min(Math.max(pos,-half+Math.min(half,span*.42)),half-Math.min(half,span*.42));
+ const centerX=full&&!menu&&!wide&&me?center(me.x,world.halfX,w/scale):0,centerZ=full&&!menu&&!wide&&me?center(me.z,world.halfZ,h/scale):0;
  const px=x=>w/2+(x-centerX)*scale,pz=z=>h/2+(z-centerZ)*scale;
  ctx.clearRect(0,0,w,h);ctx.fillStyle='#28283a';ctx.fillRect(0,0,w,h);
  ctx.fillStyle=surfaces[world.theme][0];ctx.fillRect(px(-world.halfX),pz(-world.halfZ),world.halfX*2*scale,world.halfZ*2*scale);
@@ -21,4 +22,4 @@ export function drawMap(canvas,state,id,{full=false,menu=false}={}){
   else disk(ctx,x,z,r,palette[p.role],mine?'#fff':null);
  }
 }
-export function makeFallbackScene(container){const canvas=document.createElement('canvas');container.replaceChildren(canvas);canvas.setAttribute('aria-label','相容俯視遊戲畫面');let last=0;return{draw(state,id,dt,menu){last+=dt;if(last>=.033||menu){drawMap(canvas,state,id,{full:true,menu});last=0;}}};}
+export function makeFallbackScene(container){const canvas=document.createElement('canvas');container.replaceChildren(canvas);canvas.setAttribute('aria-label','相容俯視遊戲畫面');let last=0,wide=false;return{setWide(value){wide=!!value;},draw(state,id,dt,menu){last+=dt;if(last>=.033||menu){drawMap(canvas,state,id,{full:true,menu,wide});last=0;}}};}

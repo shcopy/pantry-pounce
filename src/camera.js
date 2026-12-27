@@ -1,0 +1,18 @@
+// Keep the hero inside the central safe frame, even at arena corners.
+// Bias the camera toward playable space, but never lose the hero behind side HUDs.
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+export function followFrame(world,player,aspect=1.6,wide=false){
+ const a=clamp(Number.isFinite(aspect)?aspect:1.6,.42,3.4),p=player||{x:0,y:0,z:0};
+ const zoom=(wide?1.58:1)*Math.max(1,Math.min(1.45,.78/a));
+ const height=16*zoom,depth=12.5*zoom,groundY=.65;
+ const halfH=Math.hypot(height-groundY,depth)*Math.tan(46*Math.PI/360);
+ const halfW=halfH*a,halfZ=halfH/Math.sin(Math.atan2(height-groundY,depth));
+ const steer=(position,limit,view)=>{
+  const inset=Math.min(limit*.75,view*.85);
+  const safeCenter=clamp(position,-limit+inset,limit-inset);
+  return position+clamp(safeCenter-position,-view*.43,view*.43);
+ };
+ const x=steer(p.x,world.halfX,halfW),z=steer(p.z,world.halfZ,halfZ);
+ const y=groundY+Math.max(0,p.y||0)*.40;
+ return{target:{x,y,z},position:{x,y:y+height-groundY,z:z+depth}};
+}
