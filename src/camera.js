@@ -7,12 +7,12 @@ export function followFrame(world,player,aspect=1.6,wide=false){
  const height=16*zoom,depth=12.5*zoom,groundY=.65;
  const halfH=Math.hypot(height-groundY,depth)*Math.tan(46*Math.PI/360);
  const halfW=halfH*a,halfZ=halfH/Math.sin(Math.atan2(height-groundY,depth));
- const steer=(position,limit,view)=>{
+ const steer=(position,limit,view,maxShift=.43)=>{
   const inset=Math.min(limit*.75,view*.85);
   const safeCenter=clamp(position,-limit+inset,limit-inset);
-  return position+clamp(safeCenter-position,-view*.43,view*.43);
+  return position+clamp(safeCenter-position,-view*maxShift,view*maxShift);
  };
- const x=steer(p.x,world.halfX,halfW),z=steer(p.z,world.halfZ,halfZ);
+ const x=steer(p.x,world.halfX,halfW,a<1?.25:.43),z=steer(p.z,world.halfZ,halfZ,a<1?.10:.43);
  const y=groundY+Math.max(0,p.y||0)*.40;
  return{target:{x,y,z},position:{x,y:y+height-groundY,z:z+depth}};
 }

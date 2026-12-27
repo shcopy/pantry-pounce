@@ -35,3 +35,16 @@
  .hud-left{max-width:135px}.hud-left #roomInfo{margin-bottom:4px}.hud-left .players{max-height:70px}
 }
 @media(max-width:375px){.joystick{--stick-size:116px}.touch-actions button{width:59px;height:59px}.hud-bottom{bottom:calc(137px + env(safe-area-inset-bottom,0px))}}
+/* Landscape phones also retain controls when the browser advertises a mouse pointer. */
+@media(max-height:520px) and (max-width:950px){
+ .touch{display:flex;bottom:calc(8px + env(safe-area-inset-bottom,0px));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right))}
+ .joystick{--stick-size:110px}.touch-actions button{width:58px;height:58px}
+ .hud-top{top:6px;left:8px;right:8px}.hud-left{top:52px;left:8px;max-width:135px;padding:6px}
+ .hud-left #roomInfo{margin-bottom:4px}.hud-left .players{max-height:65px;overflow:auto}
+ .in-round .roster-toggle{display:block;width:100%;padding:5px 4px;margin:5px 0;background:#51435f;color:#fff;font-size:11px;box-shadow:none}
+ .in-round:not(.show-roster) .players{display:none}
+ .hud-left .actions button{font-size:11px;padding:6px}.mini{font-size:0;padding:5px}
+ .minimap{top:98px;width:108px;right:8px;padding:5px}.minimap canvas{height:64px}.minimap-caption{display:none}
+ .audio-controls{top:52px;right:8px;bottom:auto}.audio-controls input{width:60px}
+ .hud-bottom{bottom:calc(32px + env(safe-area-inset-bottom,0px));max-width:46vw}.notice{font-size:12px;padding:5px;margin-bottom:4px}.hud-bottom span{font-size:10px}
+}
