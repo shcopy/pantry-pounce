@@ -7,15 +7,32 @@ try{scene=makeScene($('stage'));}catch(e){error.textContent='無法啟動 WebGL�
 let local=null,state=null,socket=null,myId=null,room='',mode='menu',keys=new Set(),last=performance.now(),lastSent=0,notice='',preview=createGame();
 addPlayer(preview,'a','杏仁','mouse',true);addPlayer(preview,'b','柚子','cat',true);preview.players[0].x=4;preview.players[0].z=3;preview.players[1].x=8;preview.players[1].z=-2;
 const invited=new URL(location.href).searchParams.get('room');if(invited)$('code').value=invited.toUpperCase().slice(0,8);
+
+let ac, music, beat=0, muted=false, previous=null;
+const soundButton=document.createElement('button');
+soundButton.textContent='音效：開';soundButton.type='button';
+Object.assign(soundButton.style,{position:'fixed',bottom:'12px',right:'12px',zIndex:'9999',padding:'8px 12px'});
+document.body.append(soundButton);
+function tone(hz,d=.12,v=.045,type='sine',delay=0){
+ if(!ac||ac.state!=='running'||muted)return;
+ const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();
+ o.type=type;o.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d+.02);
+}
+function unlock(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac??=new A();ac.resume().catch(()=>{});if(!music)music=setInterval(()=>{if(document.hidden||muted)return;const notes=[523,659,784,659,587,698,880,698,523,659,784,1047,587,698,784,0];const n=notes[beat++%notes.length];if(n)tone(n,.18,.018,'triangle');if(beat%4===1)tone(beat%8===1?131:147,.28,.025,'sine');},mode==='menu'?300:260);}catch{}}
+document.addEventListener('pointerdown',unlock,{passive:true});
+document.addEventListener('keydown',unlock);
+soundButton.addEventListener('click',()=>{muted=!muted;soundButton.textContent=muted?'音效：關':'音效：開';});
+function audioState(s){if(!s)return;const p=previous;previous={phase:s.phase,mouse:s.mouseScore,cat:s.catScore,dash:s.players.find(x=>x.id===myId)?.dash||0};if(!p||p.phase!==s.phase){if(s.phase==='playing'){[392,523,659].forEach((n,i)=>tone(n,.18,.05,'triangle',i*.09));}if(s.phase==='ended'){[523,659,784,1047].forEach((n,i)=>tone(n,.3,.05,'triangle',i*.13));}return;}if(s.phase!=='playing')return;if(s.mouseScore>p.mouse){tone(880,.1,.05);tone(1175,.14,.04,'sine',.07);}if(s.catScore>p.cat){tone(180,.22,.06,'triangle');tone(110,.18,.04,'triangle',.08);}if(previous.dash>p.dash+.3)tone(330,.15,.035,'triangle');}
+
 function input(){return {x:Number(keys.has('right'))-Number(keys.has('left')),z:Number(keys.has('down'))-Number(keys.has('up')),dash:keys.has('dash')};}
 const keyMap={w:'up',arrowup:'up',a:'left',arrowleft:'left',s:'down',arrowdown:'down',d:'right',arrowright:'right',shift:'dash',' ':'dash'};
 window.addEventListener('keydown',e=>{if(mode==='menu'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=keyMap[e.key.toLowerCase()];if(k){keys.add(k);e.preventDefault();}});
 window.addEventListener('keyup',e=>{const k=keyMap[e.key.toLowerCase()];if(k){keys.delete(k);if(mode!=='menu')e.preventDefault();}});
 window.addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>keys.clear());
 for(let button of [...document.querySelectorAll('[data-key]'),$('dash')]){const k=button.dataset.key||'dash';button.addEventListener('pointerdown',e=>{button.setPointerCapture(e.pointerId);keys.add(k);e.preventDefault();});for(let ev of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(ev,()=>keys.delete(k));}
-function begin(){menu.hidden=true;hud.hidden=false;results.hidden=true;error.textContent='';keys.clear();}
-function exit(message=''){const old=socket;socket=null;if(old)old.close();mode='menu';local=null;state=null;myId=null;room='';notice='';menu.hidden=false;hud.hidden=true;results.hidden=true;error.textContent=message;keys.clear();$('join').disabled=false;$('create').disabled=false;$('practice').disabled=false;}
-function renderHud(){if(!state)return;const me=state.players.find(p=>p.id===myId);$('mode').textContent=(mode==='practice'?'單人練習':'線上房間')+' · '+(me?.role==='cat'?'巡邏貓':'起司鼠');$('roomInfo').textContent=mode==='online'?'代碼 '+room+' · '+state.players.length+'/8':'90 秒挑戰';
+function begin(){previous=null;menu.hidden=true;hud.hidden=false;results.hidden=true;error.textContent='';keys.clear();}
+function exit(message=''){previous=null;const old=socket;socket=null;if(old)old.close();mode='menu';local=null;state=null;myId=null;room='';notice='';menu.hidden=false;hud.hidden=true;results.hidden=true;error.textContent=message;keys.clear();$('join').disabled=false;$('create').disabled=false;$('practice').disabled=false;}
+function renderHud(){if(!state)return;audioState(state);const me=state.players.find(p=>p.id===myId);$('mode').textContent=(mode==='practice'?'單人練習':'線上房間')+' · '+(me?.role==='cat'?'巡邏貓':'起司鼠');$('roomInfo').textContent=mode==='online'?'代碼 '+room+' · '+state.players.length+'/8':'90 秒挑戰';
 $('mouseScore').textContent=state.mouseScore;$('catScore').textContent=state.catScore;const t=Math.ceil(state.time);$('timer').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 $('players').replaceChildren(...state.players.map(p=>{const el=document.createElement('div');el.className='player'+(p.id===myId?' self':'');const n=document.createElement('span');n.textContent=(p.role==='cat'?'🐱 ':'🐭 ')+p.name+(p.id===state.host?' ♛':'');const score=document.createElement('b');score.textContent=p.score;el.append(n,score);return el;}));
 $('startMatch').hidden=mode!=='online'||state.host!==myId||state.phase==='playing';$('invite').hidden=mode!=='online';$('startMatch').textContent=state.phase==='ended'?'再玩一局':'開始回合';
