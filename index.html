@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#251d36"><title>Pantry Pounce | 食物櫃大作戰</title>
+</head>
+<body>
+<div id="stage" aria-label="3D 遊戲場景"></div>
+<div id="hud" hidden>
+<header class="hud-top"><div class="brand mini"><span>PP</span> PANTRY POUNCE</div><div class="score"><b id="mouseScore">0</b> <span>🧀 / 🐾</span> <b id="catScore">0</b></div><div id="timer" class="timer">1:30</div></header>
+<div class="hud-left card"><div id="mode"></div><div id="roomInfo"></div><div class="players" id="players"></div><div class="actions"><button id="startMatch" hidden>開始回合</button><button id="invite" hidden>複製邀請</button><button id="leave" class="secondary">離開</button></div></div>
+<div class="hud-bottom"><div id="notice" class="notice" role="status"></div><span id="skill">Shift / 空白鍵：衝刺</span></div>
+<div class="touch" id="touch"><div class="pad"><button data-key="up" aria-label="向上">▲</button><button data-key="left" aria-label="向左">◀</button><button data-key="down" aria-label="向下">▼</button><button data-key="right" aria-label="向右">▶</button></div><button id="dash" class="dash">衝刺</button></div>
+</div>
+<main id="menu" class="menu">
+<div class="brand"><span>PP</span> PANTRY POUNCE</div>
+<p class="eyebrow">食物櫃大作戰</p><h1>搶起司，<br>別被抓包<span>！</span></h1>
+<p class="lead">一場廚房裡的迷你大亂鬥。扮演鼠鼠搶起司，或化身貓咪守住食物櫃。</p>
+<form id="joinForm">
+<label for="name">暱稱</label><input id="name" maxlength="18" placeholder="取個可愛的名字" autocomplete="nickname" value="玩家">
+<label for="role">選擇角色</label><select id="role"><option value="mouse">🐭 杏仁｜起司鼠</option><option value="cat">🐱 柚子｜巡邏貓</option></select>
+<label for="code">房間代碼（加入朋友）</label><input id="code" maxlength="8" placeholder="例如 P7N4Q2" autocomplete="off">
+<div class="actions"><button type="submit" id="join">加入房間</button><button type="button" id="create" class="secondary">建立房間</button></div>
+<button type="button" id="practice" class="practice">單人練習 →</button>
+<p id="error" class="error" role="alert"></p>
+</form>
+<div class="controls-copy">WASD / 方向鍵移動 · Shift / 空白鍵衝刺<br>支援手機觸控 · 線上房間最多 8 人</div>
+</main>
+<section id="results" class="results" hidden><p class="eyebrow">ROUND COMPLETE</p><h2 id="winner"></h2><p id="finalScore"></p><button id="again">返回大廳</button></section>
+<script type="module" src="/src/main.js"></script>
+</body></html>
