@@ -1,5 +1,5 @@
 {
-  "name": "pantry-pounce-3d",
+  "name": "pantry-pounce",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-27",
   "assets": {

@@ -1,6 +1,6 @@
 # Pantry Pounce — 食物櫃大作戰（3D 開發版）
 
-原創程序化卡通貓鼠追逐遊戲。此分支為獨立 3D 開發版，不覆蓋 main 或正式 Worker。
+原創程序化卡通貓鼠追逐遊戲。3D 版採 feature/3d-game 預覽測試，驗收後合併 main 發布至既有正式站。
 
 ## v0.3.0-3d 更新
 
@@ -32,17 +32,18 @@ npm run dev:online
 npm run build
 ```
 
-## Cloudflare 獨立部署
+## Cloudflare 正式站部署
 
 - Repository: `shcopy/pantry-pounce`
-- Production branch: `feature/3d-game`
-- Worker name: `pantry-pounce-3d`
+- Production branch: `main`
+- Preview branch: `feature/3d-game`
+- Worker name: `pantry-pounce`
 - Root directory: repository root
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
-- 建議自訂網域：`pantry-pounce-3d.shworks.app`（需網域擁有者實際綁定）
+- 正式網址：`https://pantry-pounce.shworks.app/`
 
-原版 `pantry-pounce.shworks.app` 與 main 保持不變。使用 Workers 靜態資源與 Durable Objects（SQLite migration），不要只部署靜態 Pages。部署完成後測試 `/api/health` 應回傳 `{"ok":true,"version":"0.3.0-3d"}`；再使用不同瀏覽器建立及加入同一房間、測試角色與手機畫面。
+沿用既有正式 Worker 與自訂網域，先確認預覽測試與 CI，再發布 main。使用 Workers 靜態資源與 Durable Objects（SQLite migration），不要只部署靜態 Pages。部署完成後測試 `/api/health` 應回傳 `{"ok":true,"version":"0.3.0-3d"}`；再使用不同瀏覽器建立及加入同一房間、測試角色與手機畫面。
 
 ## 現階段限制
 
