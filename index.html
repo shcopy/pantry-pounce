@@ -13,7 +13,11 @@
 <div class="touch" id="touch"><div class="joystick" id="joystick" role="group" aria-label="多向類比移動搖桿"><span class="stick-guide guide-up" aria-hidden="true">▲</span><span class="stick-guide guide-right" aria-hidden="true">▶</span><span class="stick-guide guide-down" aria-hidden="true">▼</span><span class="stick-guide guide-left" aria-hidden="true">◀</span><div class="stick-knob" id="stickKnob" aria-hidden="true"></div></div><div class="touch-actions"><button id="itemTouch" class="dash" data-key="item">道具</button><button id="skillTouch" class="dash" data-key="skill">技能</button><button id="jump" class="dash" data-key="jump">跳躍</button><button id="dash" class="dash" data-key="dash">衝刺</button></div></div>
 </div>
 <section id="tour" hidden aria-label="地圖專屬事件">
- <header><div class="brand"><span>PP</span> PANTRY POUNCE</div>
+ <header><div class="brand" id="tourBrand"><span>PP</span> PANTRY POUNCE</div>
+ <div role="group" aria-label="場景美術比較" id="compare" hidden>
+  <button id="oldLook">原版</button><button id="newLook">月光版</button>
+  <button id="holdFrame" title="暫停預覽動畫">定格</button>
+ </div>
  <nav id="stages" aria-label="選擇地圖"></nav>
  <button id="lobby">遊戲大廳 ↗</button></header>
  <footer>

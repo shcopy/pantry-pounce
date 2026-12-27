@@ -1,3 +1,8 @@
+import {gildVault} from './moonlight.js';
+import {improved} from './art.js';
+import {enchant} from './kitchen.js';
+import {carveFountain} from './garden.js';
+import {carousel} from './sweets.js';
 import * as T from 'three';
 import {PI,TAU,group,part,oval,block,cylinder,ring,path,jewel,star,pool,bake,face,low,halo,solid} from './illustration.js';
 import {SPECIALS,WARNING,FADE,specialFor,sugarAngle} from './specials.js';
@@ -24,6 +29,7 @@ function cauldron(root){
  }
  star(g,gold,0,.97,1.62,.263);
  bake(g);bake(fx,true);
+ if(improved)enchant(root,g);
  halo(root,0xff75b9,0,2.157,.69,2.35,.57,.57);
  return g;
 }
@@ -43,9 +49,10 @@ function fountain(root){
   for(let j=0;j<5;j++)low(flower,[0xff3664,0xfffcdf,0xff8596][i%3],.112*Math.sin(j*TAU/5),.112*Math.cos(j*TAU/5),0,.104,.103,.054);
   low(flower,0xffca25,0,0,.056,.081);
  }
- bake(fx,true);return bake(g);
+ bake(fx,true);bake(g);if(improved)carveFountain(root);return g;
 }
 function candy(root){
+ if(improved)return carousel(root);
  const g=group(root);
  cylinder(g,0x913429,0,.314,0,.574,.379,.679);
  cylinder(g,gold,0,.616,0,.317,.42,.4);
@@ -73,8 +80,8 @@ function vault(root){
   block(g,gold,s*.95,.78,0,.22,.98,1.57,.033);
   for(let i=0;i<3;i++)oval(g,lemon,s*.95,.52+i*.232,.806,.062);
  }
- block(g,0x793042,0,.99,.84,.63,.55,.12,.06);
- star(g,lemon,0,1.02,.924,.255);
+ if(!improved)block(g,0x793042,0,.99,.84,.63,.55,.12,.06);
+ if(!improved)star(g,lemon,0,1.02,.924,.255);
  for(let i=0;i<29;i++){
   const a=i*2.4,r=(i%8)*.14;
   cylinder(g,i%3?gold:lemon,Math.sin(a)*r,1.46-r*.27,Math.cos(a)*r*.6,.22,.116).rotation.z=Math.sin(a)*.36;
@@ -87,7 +94,7 @@ function vault(root){
  block(lid,0x123547,0,-.043,.77,2.11,.07,1.34,.02);
  for(const x of [-.96,0,.96])block(lid,gold,x,.25,.77,.17,.56,1.59,.076);
  for(const s of [-1,1])star(lid,lemon,s*.69,-.1,.78,.23).rotation.x=PI/2;
- bake(lid);return lid;
+ bake(lid);if(improved)gildVault(root,lid);return lid;
 }
 function splash(root,s){
  const c={potion:0xff74bb,spray:0x23cdea,candy:0xff8fe1,vault:0x65ffda}[s.kind];
@@ -99,7 +106,7 @@ function splash(root,s){
   const a=i*TAU/128,k=s.kind==='vault'?.93:.78+Math.cos(7*a)*.09+Math.sin(11*a)*.047+Math.cos(3*a)*.059;
   shape[i?'lineTo':'moveTo'](r*k*Math.cos(a),r*k*Math.sin(a));
  }
- const mat=new T.MeshBasicMaterial({color:c,transparent:true,opacity:s.kind==='vault'||s.kind==='candy'?.12:.65,depthWrite:false});
+ const mat=new T.MeshBasicMaterial({color:c,transparent:true,opacity:s.kind==='vault'||s.kind==='candy'?.12:improved?.46:.65,depthWrite:false});
  const floor=part(aura,new T.ShapeGeometry(shape),mat,0,.122,0);floor.rotation.x=-PI/2;
  for(let i=0;i<26;i++){
   const h=group(bright);h.rotation.y=i*TAU/26;
@@ -145,7 +152,7 @@ function burst(root,kind){
  const m=new T.MeshStandardMaterial({color:vault?0xffce32:0xffffff,roughness:.39,metalness:vault?.25:0,emissive:vault?0xcc5200:kind==='potion'?0xe26388:0x222222});
  const inst=new T.InstancedMesh(geo,m,count);
  if(kind==='candy')for(let i=0;i<count;i++)inst.setColorAt(i,new T.Color([0x71fff6,0xff5791,0xffde5b][i%3]));
- inst.frustumCulled=false;root.add(inst);return inst;
+ if(improved)inst.boundingSphere=new T.Sphere(new T.Vector3(0,2,0),4.6);else inst.frustumCulled=false;root.add(inst);return inst;
 }
 const temp=new T.Object3D();
 function particles(node,k,t){
@@ -173,7 +180,7 @@ function rays(root){
  for(let i=0;i<10;i++){
   const a=i*TAU/10,h=i%2?2.31:3.66;
   pos.push(0,1.3,0,Math.cos(a-.17)*1.84,h,Math.sin(a-.17)*1.84,Math.cos(a+.17)*1.84,h,Math.sin(a+.17)*1.84);
-  color.push(1,.83,.18,.72,1,.47,.03,0,1,.8,.12,0);
+  color.push(1,.83,.18,improved?.35:.72,1,.47,.03,0,1,.8,.12,0);
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(color,4));
  part(fan,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,blending:T.AdditiveBlending,transparent:true,depthWrite:false}));
@@ -203,6 +210,8 @@ export function buildSpecialLayer(map){
  const def=SPECIALS[map],k=def.kind,root=group(),markers=[];
  // Copies use the same immutable buffers. Instanced particles keep per-site transforms.
  const model=createMarker(def);
+ let ripple=null;
+ if(k==='spray')model.root.traverse(n=>{if(n.material?.uniforms?.phase)ripple=n.material.uniforms.phase;});
  for(const [i,[x,z]] of def.centers.entries()){
   const m=i?copyMarker(model):model;
   m.root.position.set(x,0,z);root.add(m.root);markers.push(m);
@@ -212,6 +221,7 @@ export function buildSpecialLayer(map){
   root.visible=!!specialFor(state)&&state.map===map;
   if(!root.visible)return;
   const e=state.event,elapsed=e.duration-e.remaining,t=elapsed-WARNING;
+  if(ripple)ripple.value=t;
   for(const [i,m] of markers.entries()){
    m.root.visible=!(e.taken&(1<<i));
    if(!m.root.visible)continue;

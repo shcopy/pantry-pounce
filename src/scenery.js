@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {improved} from './art.js';
 import {group,part,low,oval,block,cylinder,ring,star,path,pool,bake,PI,TAU,halo,lamp,solid} from './illustration.js';
 const amber=0xffb859,cream=0xffe6bc,bark=0x502432,deep=0x211a36,teal=0x73ffeb;
 const palette=[0xfd566a,0xffac32,0xffed87,0xfff9f2,0x85d2ff,0xf686ce,0xab80eb];
@@ -70,7 +71,7 @@ function laboratory(p,w){
    const y=3.13+j*2.17;
    block(g,0x7c422e,dx,y,.35,6.92,.194,.99,.06);
    for(const s of [-1,1])block(g,0xc18b5c,dx+s*2.46,y-.2,.36,.12,.403,.644);
-   for(let t=-5;t<=5;t++)if(r()<.75)bottles(g,dx+t*.55,y+.108,.453,Math.floor(r()*30));
+   for(let t=-5;t<=5;t++)if(r()<(improved?.53:.75))bottles(g,dx+t*.55,y+.108,.453,Math.floor(r()*30));
    candle(g,windows,glow,dx-3.04,y+.107,.49,.36);
   }
   for(const s of [-1,1])leaves(g,dx+s*3.24,8.39,.74,11+Math.floor(r()*14),r);
@@ -82,12 +83,12 @@ function laboratory(p,w){
  }
  // Cookbook on a lectern, flanked by herbs and candles.
  block(g,0x84472d,0,2.46,.91,.47,2.55,.43);
- grimoire(group(g,0,1.95,1.22));
+ if(!improved)grimoire(group(g,0,1.95,1.22));
  for(let i=0;i<6;i++)leaves(g,-4.7+.24*i,3.03,.88,2+i%4,r);
  for(const s of [-1,1])leaves(g,2.1*s,7.89,1,9+Math.floor(r()*4),r);
  for(const o of w.obstacles){
   const {x:ox,z:oz,h,w:width,d}=o,py=h+.04;
-  if(o.type==='crate'||o.type==='fridge')continue;
+  if(o.type==='crate'||o.type==='fridge'||(improved&&o.z===-14.5))continue;
   const a=ox-width*.35,b=oz-z-d*.29;
   for(let i=0;i<3;i++)bottles(g,a+i*.46,py,b,i+4);
   cylinder(g,0x985240,ox+width*.34,py+.19,b+.06,.48,.42,.32);
@@ -98,7 +99,7 @@ function laboratory(p,w){
  bake(g);bake(windows,true);
  lamp(p,0xff8b48,-3.4,3.21,z+2.56,21,7);
  lamp(p,0x68c7ff,2.1,5.1,z+2.59,17,7);
- lamp(p,0xff92bd,.36,3.1,z+5.65,24,7);
+ lamp(p,0xff92bd,.36,3.1,z+5.65,improved?13:24,7);
 }
 function rosette(parent,x,y,z,sz,c){
  const flower=group(parent,x,y,z);flower.rotation.x=-.92;

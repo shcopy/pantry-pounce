@@ -136,3 +136,17 @@
 @media(max-width:650px) and (orientation:portrait){
  .in-round:has(#replayEvent:not([hidden])) .hud-bottom{bottom:calc(152px + env(safe-area-inset-bottom,0px));max-width:90vw}
 }
+
+#compare{display:flex;align-items:center;background:#111628db;border:1px solid #e6faff49;padding:4px;gap:2px;border-radius:26px;box-shadow:0 4px 22px #07132840}
+#compare button{border-radius:24px;padding:8px 13px;color:#dfebff}
+#compare button[aria-pressed=true]{background:#ffecbb;color:#1b1a34}
+#compare #holdFrame{color:#82f7e8;padding-inline:13px}
+#compare[hidden],#tourBrand[hidden]{display:none}
+@media(max-width:950px){#compare button,#compare #holdFrame{font-size:12px;padding:7px 9px}}
+@media(min-width:601px) and (max-width:795px),(max-height:480px) and (orientation:landscape){
+ #tour header{gap:6px}
+ #tour #stages button,#tour #lobby,#tour #compare button{font-size:11px;padding:7px}
+}
+@media(max-height:480px) and (orientation:landscape) and (max-width:590px){
+ #tour header{display:grid;grid-template-columns:auto auto}#stages{grid-column:1/-1;grid-row:2}
+}

@@ -1,3 +1,9 @@
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {moonRoom} from './moonlight.js';
+import {improved} from './art.js';
+import {apothecary} from './kitchen.js';
+import {botanical} from './garden.js';
+import {confectionery} from './sweets.js';
 import {dressRoom} from './scenery.js';
 import {buildSpecialLayer} from './eventModels.js';
 import {pool} from './illustration.js';
@@ -74,6 +80,23 @@ export function animateCharacter(node,p,dist,dt,clock){
  tail.rotation.y=Math.sin(clock*5+d.phase*.12)*(.12+d.pace*.12);
  const blink=(clock+((node.id%11)*.37))%4.3<.13;eyes.forEach(e=>{e.scale.y=blink?.12:1;});
  trail.rotation.y=body.rotation.y;trail.visible=p.dashLeft>0||p.boost>0;d.pulse.visible=p.powerLeft>0;d.pulse.scale.setScalar(1+Math.max(0,1-(p.powerLeft||0)/.7)*(p.role==='neutral'?1.5:.85));d.shield.visible=p.shield>0;trail.children.forEach((q,i)=>q.scale.setScalar(.8+Math.sin(clock*25-i)*.15));
+}
+// Collapse the opaque, rigid parts of a snack into one vertex-coloured mesh.
+function foodBatch(node){
+ const pieces=[];
+ for(const m of node.children){
+  const a=m.geometry.index?m.geometry.toNonIndexed():m.geometry;
+  a.deleteAttribute('uv');m.updateMatrix();a.applyMatrix4(m.matrix);
+  const size=a.attributes.position.count,paint=new T.BufferAttribute(new Float32Array(size*3),3);
+  const c=m.material.color;
+  for(let i=0;i<size;i++)paint.setXYZ(i,c.r,c.g,c.b);
+  a.setAttribute('color',paint);pieces.push(a);
+  if(a!==m.geometry)m.geometry.dispose();
+ }
+ node.clear();
+ const batch=mesh(mergeGeometries(pieces),new T.MeshStandardMaterial({roughness:.72,vertexColors:true}),node);
+ batch.castShadow=false;
+ pieces.forEach(g=>g.dispose());
 }
 function foodModel(kind){let g=new T.Group();
  if(kind==='chest'){soft(g,1.03,.63,.72,M.woodDark,0,.36,0,.13);soft(g,1.08,.29,.75,M.woodLight,0,.78,0,.13);for(const x of [-.36,.36])soft(g,.115,.82,.78,M.cheese,x,.48,0,.04);soft(g,.25,.29,.11,M.cheese,0,.58,.41,.045);ball(g,.085,M.dark,0,.56,.49,.65,1,.40);return g;}
@@ -180,7 +203,21 @@ export function buildRoom(w){
    }
   }
  }
- dressRoom(room,w);
+ if(improved&&typeof document!=='undefined'){
+  // The detailed rooms use one continuous textured floor. Furniture keeps its collision footprint.
+  const colors={
+   den:[[M.wood,0x6e4343],[M.woodLight,0xa86b52],[M.woodDark,0x4c3343],[M.metal,0x856450]],
+   kitchen:[[M.blue,0x492536],[M.mint,0x673337],[M.cream,0xa97054],[M.woodLight,0xad683f],[M.metal,0xebb75b]]
+  };
+  const palette=new Map((colors[theme]||[]).map(([m,c])=>[m,Object.assign(m.clone(),{color:new T.Color(c)})]));
+  room.traverse(o=>{
+   if(o.isInstancedMesh)o.visible=false;
+   if(palette.has(o.material))o.material=palette.get(o.material);
+  });
+  if(theme==='kitchen')dressRoom(room,w);
+  room.userData.drift=({kitchen:apothecary,yard:botanical,alley:confectionery,den:moonRoom})[theme](room,w);
+  if(theme==='den')room.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+ }else dressRoom(room,w);
  return room;
 }
 export function makeScene(container){
@@ -189,15 +226,33 @@ export function makeScene(container){
  let room=null,currentMap=null,special=null;const characters=new Map(),foods=new Map();
  function label(name,mine){const c=document.createElement('canvas');c.width=384;c.height=80;const ctx=c.getContext('2d');ctx.fillStyle=mine?'#f8ce66':'#281f37dd';ctx.roundRect(0,0,384,80,25);ctx.fill();ctx.fillStyle=mine?'#302238':'#fff5e9';ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(mine?'你 · '+name:name,192,40,350);const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;const s=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false,depthWrite:false,toneMapped:false}));s.scale.set(mine?1.83:1.88,mine?.38:.39,1);s.position.y=2.31;s.renderOrder=mine?30:20;return s;}
  function clear(map){for(const node of map.values())disposeSceneObject(node);map.clear();}
- function loadMap(id){if(currentMap===id)return;currentMap=id;if(room)disposeSceneObject(room);clear(characters);clear(foods);const w=worldFor(id),theme=themes[w.theme],sky=theme.sky;ambient.color.set(theme.light[0]);ambient.groundColor.set(theme.light[1]);sun.color.set(theme.light[2]);rim.color.set(theme.light[3]);scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,39,82);room=buildRoom(w);scene.add(room);
+ let lastImproved=null,clock=1.65;
+ function loadMap(id){const lit=improved;if(currentMap===id&&lastImproved===lit)return;
+  const changed=currentMap!==id;lastImproved=lit;currentMap=id;if(room)disposeSceneObject(room);if(changed){clear(characters);clear(foods);}const w=worldFor(id),theme=themes[w.theme],sky=theme.sky;ambient.color.set(theme.light[0]);ambient.groundColor.set(theme.light[1]);sun.color.set(theme.light[2]);rim.color.set(theme.light[3]);scene.background=new T.Color(sky);scene.fog=new T.Fog(sky,39,82);room=buildRoom(w);scene.add(room);
   special=buildSpecialLayer(w.theme);room.add(special.root);
   const [skyPower,sunPower,rimPower]=({kitchen:[1.08,.92,.66],yard:[1.37,2.21,.47],alley:[1.61,2.17,.86],den:[.84,.89,.71]})[w.theme];
   ambient.intensity=skyPower;sun.intensity=sunPower;rim.intensity=rimPower;
-  sun.position.set(-19,27,-12);rim.position.set(16,13,14);}
+  sun.position.set(-19,27,-12);rim.position.set(16,13,14);
+  if(lit&&id==='den'){
+   ambient.intensity=.51;sun.intensity=1.01;rim.intensity=.85;
+   ambient.color.set(0x98c5ff);ambient.groundColor.set(0x66467e);
+   sun.color.set(0x90e9ff);sun.position.set(-12,29,-14);
+   rim.color.set(0xffc392);
+  }else if(lit&&id==='kitchen'){
+   ambient.intensity=.79;sun.intensity=.96;rim.intensity=.85;
+   sun.color.set(0xffcba8);rim.color.set(0x95c6ff);
+  }else if(lit&&id==='yard'){
+   ambient.intensity=1.54;sun.intensity=2.48;rim.intensity=.48;
+   sun.position.set(-16,24,-9);sun.color.set(0xfff0c4);
+  }else if(lit&&id==='alley'){
+   ambient.intensity=1.24;sun.intensity=2.56;rim.intensity=.78;
+   sun.position.set(-14,24,12);rim.position.set(6,9,-15);rim.color.set(0x83d8ff);
+  }
+ }
  function resize(){let w=container.clientWidth,h=container.clientHeight;renderer.setSize(w,h);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix();}window.addEventListener('resize',resize);resize();camera.position.set(0,38,39);
  let menuCam=0,viewMode='follow',previousView='',previousMap=null,previousPlayer=null;const aim=new T.Vector3(),dest=new T.Vector3(),destAim=new T.Vector3();
  function draw(state,id,dt,menu=false){
-  if(state)loadMap(state.map);
+  if(state)loadMap(state.map);clock+=dt;room?.userData.drift?.(clock);
   const view=menu?'menu':'game';
   if(menu&&state?.event){
    const {position,target}=stageFrame(state.map,camera.aspect);
@@ -220,10 +275,13 @@ export function makeScene(container){
    special.update(state,menu?null:state.players.find(p=>p.id===id));
    const displayPlayers=state.phase!=='lobby'&&state.duck?[...state.players,state.duck]:state.players;
    for(let p of displayPlayers){let node=characters.get(p.id);if(node&&(node.userData.character!==p.character||node.userData.label!==p.name)){disposeSceneObject(node);characters.delete(p.id);node=null;}if(!node){node=buildCharacter(p.character,p.role);node.userData.label=p.name;node.userData.nameTag=label(p.name,p.id===id);node.add(node.userData.nameTag);scene.add(node);characters.set(p.id,node);node.position.set(p.x,p.y||0,p.z);}
-    const dist=Math.hypot(node.position.x-p.x,node.position.z-p.z),ease=dist>4?1:Math.min(1,dt*14);node.position.x+=(p.x-node.position.x)*ease;node.position.z+=(p.z-node.position.z)*ease;node.position.y+=((p.y||0)-node.position.y)*Math.min(1,dt*18);animateCharacter(node,p,dist,dt,performance.now()/1000);node.userData.nameTag.visible=!menu&&!p.npc&&!p.bot&&(viewMode!=='story'||p.id!==id)&&viewMode!=='overview';node.userData.ring.visible=p.id===id;node.userData.body.visible=p.stun<=0||Math.floor(performance.now()/130)%2===0;node.visible=true;
+    const dist=Math.hypot(node.position.x-p.x,node.position.z-p.z),ease=dist>4?1:Math.min(1,dt*14);node.position.x+=(p.x-node.position.x)*ease;node.position.z+=(p.z-node.position.z)*ease;node.position.y+=((p.y||0)-node.position.y)*Math.min(1,dt*18);animateCharacter(node,p,dist,dt,clock);node.userData.nameTag.visible=!menu&&!p.npc&&!p.bot&&(viewMode!=='story'||p.id!==id)&&viewMode!=='overview';node.userData.ring.visible=p.id===id;node.userData.body.visible=p.stun<=0||Math.floor(performance.now()/130)%2===0;node.visible=true;
    }
    for(let [id,node] of characters)if(!displayPlayers.some(p=>p.id===id)){disposeSceneObject(node);characters.delete(id);}
-   for(let f of state.food){let node=foods.get(f.id);if(node&&node.userData.kind!==f.kind){disposeSceneObject(node);foods.delete(f.id);node=null;}if(!node){node=foodModel(f.kind);node.userData.kind=f.kind;pool(node,0x482430,0,-.102,0,.62,.45,.46);scene.add(node);foods.set(f.id,node);node.position.set(f.x,0,f.z);}node.position.x=f.x;node.position.z=f.z;node.visible=f.active;node.rotation.y+=dt*(f.kind==='banana'||f.kind==='decoy'?.15:.8);node.position.y=(f.y||0)+(f.kind==='banana'||f.kind==='decoy'?.015:.11+Math.sin(performance.now()*.003+f.id)*.09);}
+   for(let f of state.food){let node=foods.get(f.id);if(node&&node.userData.kind!==f.kind){disposeSceneObject(node);foods.delete(f.id);node=null;}if(!node||node.userData.batch!==lastImproved){
+     const rotation=node?.rotation.y||0;if(node)disposeSceneObject(node);
+     node=foodModel(f.kind);if(lastImproved)foodBatch(node);
+     node.userData.batch=lastImproved;node.rotation.y=rotation;node.userData.kind=f.kind;pool(node,0x482430,0,-.102,0,.62,.45,.46);scene.add(node);foods.set(f.id,node);node.position.set(f.x,0,f.z);}node.position.x=f.x;node.position.z=f.z;node.visible=f.active;node.rotation.y+=dt*(f.kind==='banana'||f.kind==='decoy'?.15:.8);node.position.y=(f.y||0)+(f.kind==='banana'||f.kind==='decoy'?.015:.11+Math.sin(clock*3+f.id)*.09);}
    for(const [id,node] of foods)if(!state.food.some(f=>f.id===id)){disposeSceneObject(node);foods.delete(id);}
   }
   if(!menu&&state&&viewMode==='overview'){const f=overviewFrame(worldFor(state.map),camera.aspect);Object.assign(overview,f);overview.position.set(0,100,.001);overview.up.set(0,0,-1);overview.lookAt(0,0,0);overview.updateProjectionMatrix();const fog=scene.fog;scene.fog=null;renderer.render(scene,overview);scene.fog=fog;}else renderer.render(scene,camera);
