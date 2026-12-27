@@ -12,7 +12,7 @@
 
 ## 本機開發
 
-需要 Node.js 22.12+。
+需要 Node.js 26.15.1 LTS。
 
 ```sh
 npm ci
@@ -34,7 +34,7 @@ Cloudflare Workers 的 Git 整合設定：
 - Root directory: repository root
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
-- Node 版本: 22.12 以上
+- Node 版本: 26.15.1 LTS
 
 若改用 CLI：
 
