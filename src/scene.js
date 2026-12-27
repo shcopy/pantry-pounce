@@ -26,15 +26,15 @@ function character(role){
 }
 function foodModel(){let g=new T.Group();let shape=new T.Shape();shape.moveTo(-.38,-.25);shape.lineTo(.38,-.25);shape.lineTo(-.25,.39);shape.closePath();let m=mesh(new T.ExtrudeGeometry(shape,{depth:.24,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:1,steps:1}),M.cheese,g);m.rotation.x=-Math.PI/2; m.position.y=.2;for(let [x,z,r] of [[-.17,.09,.067],[.1,.12,.064],[-.23,-.18,.055]])ball(g,r,M.hole,x,.46,z,1,.22,1);return g;}
 export function makeScene(container){
- const scene=new T.Scene();scene.background=new T.Color('#a7c3bc');scene.fog=new T.Fog('#a7c3bc',48,90);
+ const scene=new T.Scene();scene.background=new T.Color('#a7c3bc');scene.fog=new T.Fog('#a7c3bc',65,115);
  const camera=new T.PerspectiveCamera(40,1,.1,150);const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputColorSpace=T.SRGBColorSpace;container.append(renderer.domElement);
- scene.add(new T.HemisphereLight('#fff4df','#615071',2.25));const sun=new T.DirectionalLight('#fff0d0',2.9);sun.position.set(-17,28,14);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-23,right:23,top:23,bottom:-23});sun.shadow.bias=-.0005;scene.add(sun);
- const room=new T.Group();scene.add(room);box(room,32,.4,22,M.wood,0,-.28,0);
- for(let x=-15;x<15;x+=2)for(let z=-10;z<10;z+=2){let floor=box(room,1.99,.1,1.99,((x+15)/2+(z+10)/2)%2?M.floor1:M.floor2,x+1,-.05,z+1);floor.castShadow=false;}
- for(let x of [-15.5,15.5])box(room,.6,1.2,21,M.mint,x,.6,0);
- for(let z of [-10.5,10.5])box(room,30.5,.8,.6,M.mint,0,.4,z);
- box(room,30,5,.35,M.cream,0,2.5,-10.85);box(room,30,.32,.4,M.wood,0,1.25,-10.6);
- for(let x of [-11,-4,4,11]){box(room,4.8,2.2,.2,M.mint,x,3.4,-10.58);box(room,4.35,1.8,.23,M.blue,x,3.4,-10.43);box(room,.12,1.8,.25,M.cream,x,3.4,-10.26);box(room,4.3,.12,.25,M.cream,x,3.4,-10.26);}
+ scene.add(new T.HemisphereLight('#fff4df','#615071',2.25));const sun=new T.DirectionalLight('#fff0d0',2.9);sun.position.set(-17,28,14);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34});sun.shadow.bias=-.0005;scene.add(sun);
+ const room=new T.Group();scene.add(room);box(room,HALF_X*2+2,.4,HALF_Z*2+2,M.wood,0,-.28,0);
+ for(let x=-HALF_X;x<HALF_X;x+=2)for(let z=-HALF_Z;z<HALF_Z;z+=2){let floor=box(room,1.99,.1,1.99,((x+HALF_X)/2+(z+HALF_Z)/2)%2?M.floor1:M.floor2,x+1,-.05,z+1);floor.castShadow=false;}
+ for(let x of [-HALF_X-.5,HALF_X+.5])box(room,.6,1.2,HALF_Z*2+1,M.mint,x,.6,0);
+ for(let z of [-HALF_Z-.5,HALF_Z+.5])box(room,HALF_X*2+.5,.8,.6,M.mint,0,.4,z);
+ box(room,HALF_X*2,5,.35,M.cream,0,2.5,-HALF_Z-.85);box(room,HALF_X*2,.32,.4,M.wood,0,1.25,-HALF_Z-.6);
+ for(let x of [-18,-11,-4,4,11,18]){box(room,4.8,2.2,.2,M.mint,x,3.4,-HALF_Z-.58);box(room,4.35,1.8,.23,M.blue,x,3.4,-HALF_Z-.43);box(room,.12,1.8,.25,M.cream,x,3.4,-HALF_Z-.26);box(room,4.3,.12,.25,M.cream,x,3.4,-HALF_Z-.26);}
  for(const o of OBSTACLES){
   let {x,z,w,d,type}=o;
   if(type==='table'){for(let a of [-1,1])for(let b of [-1,1])box(room,.24,1.2,.24,M.wood,x+a*(w/2-.24),.6,z+b*(d/2-.24));box(room,w, .22,d,M.cream,x,1.3,z);ball(room,.35,M.leaf,x,1.7,z,1.6,.7,1.2);}
@@ -48,7 +48,7 @@ export function makeScene(container){
  camera.position.set(24,27,30);camera.lookAt(0,0,0);
  let menuCam=0;
  function draw(state,id,dt,menu=false){
-  if(menu){menuCam+=dt*.12;let x=Math.sin(menuCam)*4+22;camera.position.lerp(new T.Vector3(x,27,31),.05);camera.lookAt(0,.3,0);}
+  if(menu){menuCam+=dt*.12;let x=Math.sin(menuCam)*4+22;camera.position.lerp(new T.Vector3(x*1.35,37,43),.05);camera.lookAt(0,.3,0);}
   else if(state){let p=state.players.find(p=>p.id===id);let portrait=camera.aspect<1;const target=new T.Vector3(p?.x||0,0,p?.z||0);camera.position.lerp(new T.Vector3(target.x+(portrait?13:16),portrait?23:24,target.z+(portrait?22:20)),.055);camera.lookAt(target.x,.4,target.z);}
   if(state){
    for(let p of state.players){let node=characters.get(p.id);if(!node){node=character(p.role);node.add(label(p.name));scene.add(node);characters.set(p.id,node);node.position.set(p.x,0,p.z);}

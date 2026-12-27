@@ -1,13 +1,13 @@
 export const LIMIT = 8;
 export const ROUND_SECONDS = 90;
-export const HALF_X = 15, HALF_Z = 10;
+export const HALF_X = 22, HALF_Z = 16;
 export const OBSTACLES = [
   {x:-7,z:-3,w:4,d:3,type:'counter'}, {x:7,z:3,w:4,d:3,type:'counter'},
   {x:0,z:0,w:3.8,d:2.3,type:'table'}, {x:-9,z:5.5,w:2.4,d:1.7,type:'box'},
-  {x:9,z:-5.5,w:2.4,d:1.7,type:'box'}, {x:0,z:-8.6,w:6,d:1.6,type:'shelf'}
+  {x:9,z:-5.5,w:2.4,d:1.7,type:'box'}, {x:0,z:-8.6,w:6,d:1.6,type:'shelf'}, {x:-17,z:-8,w:4,d:3,type:'counter'}, {x:17,z:8,w:4,d:3,type:'counter'}, {x:-16,z:10,w:3,d:2,type:'table'}, {x:16,z:-10,w:3,d:2,type:'table'}, {x:0,z:12,w:5,d:2,type:'shelf'}
 ];
-const SPAWNS = [[-12,7],[12,-7],[-12,-7],[12,7],[-4,7],[4,-7],[8,7],[-8,-7]];
-const FOOD = [[-11,0],[-3,-5],[3,5],[11,0],[-3,5],[3,-5],[0,6.5],[-13,-6],[13,6],[11,-3],[-11,4],[0,-5]];
+const SPAWNS = [[-19,13],[19,-13],[-19,-13],[19,13],[-5,13],[5,-13],[12,13],[-12,-13]];
+const FOOD = [[-11,0],[-3,-5],[3,5],[11,0],[-3,5],[3,-5],[0,6.5],[-13,-6],[13,6],[11,-3],[-11,4],[0,-5],[-19,0],[19,0],[-12,12],[12,-12],[-6,-13],[6,13],[-20,7],[20,-7]];
 export function createGame() {return {phase:'lobby',players:[],food:FOOD.map(([x,z],id)=>({id,x,z,active:true,respawn:0})),time:ROUND_SECONDS,mouseScore:0,catScore:0,winner:null,host:null};}
 export function addPlayer(g,id,name,role,bot=false) {
   if(g.players.length>=LIMIT || g.players.some(p=>p.id===id)) return null;
